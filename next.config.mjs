@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
+    // Kitsu/MAL already serve pre-sized variants (tiny/small/medium/large) from
+    // their CDN, so Next's on-demand optimizer just adds a download+resize hop
+    // and latency. Serve the CDN images directly for much faster loads.
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: 'https',

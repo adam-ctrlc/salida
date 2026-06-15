@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -16,144 +15,38 @@ import Franchise from "@/app/watch/_components/Franchise";
 import Reviews from "@/app/watch/_components/Reviews";
 import StreamingLinks from "@/app/watch/_components/StreamingLinks";
 import AnimeQuotes from "@/app/watch/_components/AnimeQuotes";
+import { useApi } from "@/hooks/useApi";
+import { cn } from "@/lib/utils";
+import { showTypeBadgeClass } from "@/lib/show-type";
+import {
+  getAnimeById,
+  getCategories,
+  getAnimeCharacters,
+  getStudios,
+} from "@/lib/anime-service";
 
 export default function AnimeDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { id } = params;
 
-  const [anime, setAnime] = useState(null);
-  const [categories, setCategories] = useState([]);
-  const [characters, setCharacters] = useState([]);
-  const [studios, setStudios] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    const fetchAnimeDetails = async () => {
-      setLoading(true);
-      setError(null);
-
-      try {
-        const animeResponse = await fetch(`/api/v1/anime/${id}?include=categories`);
-        if (!animeResponse.ok) throw new Error("Failed to fetch anime details");
-        const animeData = await animeResponse.json();
-        setAnime(animeData.data);
-
-        const [catRes, charRes, prodRes, extRes] = await Promise.all([
-          fetch(`/api/v1/anime/${id}/categories`),
-          fetch(`/api/v1/anime/${id}/characters`),
-          fetch(`/api/v1/anime/${id}/productions`),
-          fetch(`/api/v1/anime/${id}/external-ids`),
-        ]);
-
-        if (catRes.ok) {
-          const catData = await catRes.json();
-          setCategories(catData.data || []);
-        }
-
-        let kitsuCharacters = [];
-        if (charRes.ok) {
-          const charData = await charRes.json();
-          const charactersWithData = charData.data || [];
-          const included = charData.included || [];
-
-          kitsuCharacters = charactersWithData.map((charRelation) => {
-            const characterId = charRelation.relationships?.character?.data?.id;
-            const characterData = included.find((inc) => 
-              inc.id === characterId && 
-              (inc.type === "characters" || inc.type === "character")
-            );
-
-            // Extract Kitsu voice actors
-            const voiceRefs = charRelation.relationships?.voices?.data || [];
-            const voiceIds = voiceRefs.map(ref => ref.id);
-            const voiceActors = included
-              .filter(inc => inc.type === "voices" && voiceIds.includes(inc.id))
-              .map(v => {
-                const personId = v.relationships?.person?.data?.id;
-                const person = included.find(inc => inc.id === personId && inc.type === "people");
-                if (person) {
-                  return {
-                    ...person,
-                    attributes: {
-                      ...person.attributes,
-                      url: `https://kitsu.io/people/${person.id}`
-                    }
-                  };
-                }
-                return null;
-              })
-              .filter(Boolean);
-
-            return { ...charRelation, characterData, voiceActors, source: "kitsu" };
-          }).filter(c => c.characterData);
-        }
-
-        // Jikan Fallback if Kitsu is empty
-        if (kitsuCharacters.length === 0 && extRes.ok) {
-          const extData = await extRes.json();
-          if (extData.malId) {
-            try {
-              const jikanRes = await fetch(`https://api.jikan.moe/v4/anime/${extData.malId}/characters`);
-              if (jikanRes.ok) {
-                const jikanData = await jikanRes.json();
-                const jikanChars = (jikanData.data || []).map(jc => ({
-                  id: `jikan-${jc.character.mal_id}`,
-                  attributes: { role: jc.role },
-                  characterData: {
-                    attributes: {
-                      name: jc.character.name,
-                      image: { original: jc.character.images?.jpg?.image_url }
-                    }
-                  },
-                  voiceActors: jc.voice_actors
-                    ?.filter(va => va.language === "Japanese")
-                    ?.map(va => ({ 
-                      attributes: { 
-                        name: va.person.name,
-                        image: va.person.images?.jpg?.image_url,
-                        url: va.person.url
-                      } 
-                    })),
-                  source: "jikan"
-                }));
-                setCharacters(jikanChars);
-              } else {
-                setCharacters([]);
-              }
-            } catch (err) {
-              console.error("Jikan fetch error:", err);
-              setCharacters([]);
-            }
-          } else {
-            setCharacters([]);
-          }
-        } else {
-          setCharacters(kitsuCharacters);
-        }
-
-        if (prodRes.ok) {
-          const prodData = await prodRes.json();
-          const included = prodData.included || [];
-          const enrichedStudios = (prodData.data || [])
-            .filter(p => p.attributes?.role === "studio")
-            .map(p => {
-              const producerId = p.relationships?.producer?.data?.id;
-              return included.find(inc => inc.id === producerId);
-            })
-            .filter(Boolean);
-          setStudios(enrichedStudios);
-        }
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (id) fetchAnimeDetails();
-  }, [id]);
+  const { data: anime, loading, error } = useApi(
+    () => getAnimeById(id, { include: "categories" }),
+    [id],
+    { enabled: !!id }
+  );
+  const { data: categories } = useApi(() => getCategories(id), [id], {
+    enabled: !!id,
+    initialData: [],
+  });
+  const { data: characters } = useApi(() => getAnimeCharacters(id), [id], {
+    enabled: !!id,
+    initialData: [],
+  });
+  const { data: studios } = useApi(() => getStudios(id), [id], {
+    enabled: !!id,
+    initialData: [],
+  });
 
   if (loading) {
     return (
@@ -221,7 +114,7 @@ export default function AnimeDetailPage() {
                 {title}
               </h1>
               <div className="flex flex-wrap gap-2 text-sm">
-                {attr.showType && <Badge variant="secondary" className="bg-purple-600/20 text-purple-300 border-purple-500/30">{attr.showType.toUpperCase()}</Badge>}
+                {attr.showType && <Badge variant="secondary" className={cn("border", showTypeBadgeClass(attr.showType))}>{attr.showType.toUpperCase()}</Badge>}
                 {attr.status && <Badge variant="outline" className="border-white/10 text-gray-400">{attr.status.toUpperCase()}</Badge>}
                 {attr.episodeCount && <Badge variant="outline" className="border-white/10 text-gray-400">{attr.episodeCount} Episodes</Badge>}
               </div>
@@ -265,18 +158,21 @@ export default function AnimeDetailPage() {
             </div>
 
             <div className="flex flex-col gap-4">
-              <h3 className="text-xl font-bold text-white">Synopsis</h3>
+              <div className="flex items-center gap-2.5">
+                <span className="h-5 w-1 rounded-full bg-gradient-to-b from-purple-400 to-purple-700" />
+                <h3 className="text-xl font-bold text-white">Synopsis</h3>
+              </div>
               <p className="text-gray-400 leading-relaxed text-lg max-w-3xl">
                 {attr.synopsis}
               </p>
             </div>
 
             <div className="pt-4 flex flex-col gap-8">
-              <Button 
+              <Button
                 onClick={() => router.push(`/watch/${anime.id}/1`)}
-                className="h-14 px-8 bg-purple-600 hover:bg-purple-700 text-white rounded-2xl text-lg font-bold shadow-lg shadow-purple-900/40 group transition-all flex items-center gap-2 w-fit"
+                className="group h-13 w-fit gap-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 px-8 text-base font-bold text-white shadow-lg shadow-purple-900/40 transition-all hover:-translate-y-0.5 hover:from-purple-500 hover:to-pink-500 hover:shadow-xl hover:shadow-purple-800/50 active:translate-y-0 has-[>svg]:px-8 md:h-14"
               >
-                <PlayCircleIcon className="w-6 h-6 group-hover:scale-110 transition-transform" />
+                <PlayCircleIcon className="size-5 transition-transform group-hover:scale-110" />
                 Watch Now
               </Button>
 

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowUpAZ, ArrowDownZA, UserX } from "lucide-react";
+import { ArrowUpAZ, ArrowDownZA, UserX, Users } from "lucide-react";
+import SectionHeading from "@/components/ui/SectionHeading";
 
 
 export default function Characters({ characters }) {
@@ -11,8 +12,8 @@ export default function Characters({ characters }) {
 
   if (!characters || characters.length === 0) {
     return (
-      <div className="bg-[#121212]/40 backdrop-blur-lg border border-white/5 rounded-2xl p-6 mt-8 text-center shadow-xl">
-        <h2 className="text-xl font-bold text-white mb-4">Characters</h2>
+      <div className="mt-8 rounded-2xl border border-white/5 bg-[#121212]/40 p-6 text-center shadow-xl">
+        <SectionHeading icon={Users} title="Characters" />
         <div className="text-center py-8">
           <div className="text-gray-400 mb-2">
             <UserX className="w-16 h-16 mx-auto mb-4 opacity-50" />
@@ -46,27 +47,30 @@ export default function Characters({ characters }) {
   };
 
   return (
-    <div className="bg-[#121212]/40 backdrop-blur-lg border border-white/5 rounded-2xl p-4 md:p-6 mt-8 shadow-xl">
-      <div className="flex items-center justify-between mb-4 md:mb-6">
-        <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight">Characters</h2>
-        <button
-          onClick={toggleSortOrder}
-          className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors bg-white/5 px-2 py-1 rounded-lg"
-          title={`Sort ${sortOrder === "asc" ? "descending" : "ascending"}`}
-        >
-          {sortOrder === "asc" ? (
-            <>
-              <ArrowUpAZ className="h-4 w-4" />
-              <span className="text-xs font-bold uppercase tracking-wider">A-Z</span>
-            </>
-          ) : (
-            <>
-              <ArrowDownZA className="h-4 w-4" />
-              <span className="text-xs font-bold uppercase tracking-wider">Z-A</span>
-            </>
-          )}
-        </button>
-      </div>
+    <div className="mt-8 rounded-2xl border border-white/5 bg-[#121212]/40 p-4 shadow-xl md:p-6">
+      <SectionHeading
+        icon={Users}
+        title="Characters"
+        action={
+          <button
+            onClick={toggleSortOrder}
+            className="flex items-center gap-2 rounded-lg bg-white/5 px-2.5 py-1.5 text-gray-400 transition-colors hover:bg-white/10 hover:text-white"
+            title={`Sort ${sortOrder === "asc" ? "descending" : "ascending"}`}
+          >
+            {sortOrder === "asc" ? (
+              <>
+                <ArrowUpAZ className="h-4 w-4" />
+                <span className="text-xs font-bold uppercase tracking-wider">A-Z</span>
+              </>
+            ) : (
+              <>
+                <ArrowDownZA className="h-4 w-4" />
+                <span className="text-xs font-bold uppercase tracking-wider">Z-A</span>
+              </>
+            )}
+          </button>
+        }
+      />
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
         {displayedCharacters.map((character) => {
           const characterData = character.characterData;

@@ -4,19 +4,22 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import queryString from "query-string";
 import AnimeCard from "@/components/features/anime/AnimeCard";
+import AnimeGrid from "@/components/features/anime/AnimeGrid";
+import AnimeCardSkeleton from "@/components/features/anime/AnimeCardSkeleton";
 import Select from "@/components/ui/Select";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Filter, X, Search as SearchIcon } from "lucide-react";
+import { useApi } from "@/hooks/useApi";
+import { searchAnime } from "@/lib/anime-service";
 
 function SearchResults() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const query = searchParams.get("q");
 
-  const [searchResults, setSearchResults] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [searchInput, setSearchInput] = useState(query || "");
   const [filters, setFilters] = useState({
     status: searchParams.get("status") || "",
     ageRating: searchParams.get("ageRating") || "",
@@ -24,113 +27,52 @@ function SearchResults() {
     year: searchParams.get("year") || "",
     sortBy: searchParams.get("sortBy") || "relevance",
   });
-  const [originalResults, setOriginalResults] = useState([]);
 
+  // Keep the inline search field in sync if the query changes elsewhere (navbar).
   useEffect(() => {
-    if (!query) {
-      setSearchResults([]);
-      setLoading(false);
-      return;
-    }
-
-    const fetchSearchResults = async () => {
-      setLoading(true);
-      setError(null);
-
-      try {
-        const baseUrl = "/api/v1/search";
-        const params = {
-          q: query,
-          "page[limit]": "20",
-        };
-        const url = queryString.stringifyUrl({ url: baseUrl, query: params });
-
-        const response = await fetch(url, {
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error(`Search failed: ${response.statusText}`);
-        }
-
-        const data = await response.json();
-        setOriginalResults(data.data || []);
-        setSearchResults(data.data || []);
-      } catch (err) {
-        console.error("Error searching anime:", err);
-        setError(err.message || "Failed to search anime");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchSearchResults();
+    setSearchInput(query || "");
   }, [query]);
 
-  useEffect(() => {
-    if (!originalResults.length) return;
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const q = searchInput.trim();
+    if (!q) return;
+    // Keep any active filters when running a new search.
+    const params = { q, ...filters };
+    Object.keys(params).forEach((key) => {
+      if (
+        key !== "q" &&
+        (!params[key] || (key === "sortBy" && params[key] === "relevance"))
+      ) {
+        delete params[key];
+      }
+    });
+    router.push(queryString.stringifyUrl({ url: "/search", query: params }));
+  };
 
-    let filtered = [...originalResults];
-
-    if (filters.status) {
-      filtered = filtered.filter(
-        (anime) =>
-          anime.attributes.status?.toLowerCase() ===
-          filters.status.toLowerCase()
-      );
-    }
-
-    if (filters.ageRating) {
-      filtered = filtered.filter(
-        (anime) => anime.attributes.ageRating === filters.ageRating
-      );
-    }
-
-    if (filters.season) {
-      filtered = filtered.filter(
-        (anime) =>
-          anime.attributes.season?.toLowerCase() ===
-          filters.season.toLowerCase()
-      );
-    }
-
-    if (filters.year) {
-      filtered = filtered.filter((anime) => {
-        const startDate = anime.attributes.startDate;
-        if (!startDate) return false;
-        const year = new Date(startDate).getFullYear();
-        return year.toString() === filters.year;
-      });
-    }
-
-    if (filters.sortBy === "rating") {
-      filtered.sort((a, b) => {
-        const ratingA = parseFloat(a.attributes.averageRating) || 0;
-        const ratingB = parseFloat(b.attributes.averageRating) || 0;
-        return ratingB - ratingA;
-      });
-    } else if (filters.sortBy === "year") {
-      filtered.sort((a, b) => {
-        const yearA = a.attributes.startDate
-          ? new Date(a.attributes.startDate).getFullYear()
-          : 0;
-        const yearB = b.attributes.startDate
-          ? new Date(b.attributes.startDate).getFullYear()
-          : 0;
-        return yearB - yearA;
-      });
-    } else if (filters.sortBy === "popularity") {
-      filtered.sort((a, b) => {
-        const popA = parseInt(a.attributes.popularityRank) || 999999;
-        const popB = parseInt(b.attributes.popularityRank) || 999999;
-        return popA - popB;
-      });
-    }
-
-    setSearchResults(filtered);
-  }, [filters, originalResults]);
+  // Filtering & sorting happen server-side (via Kitsu), so a refetch runs
+  // whenever the query or any filter changes — results aren't capped to a
+  // single page of matches the way client-side filtering was.
+  const { data: results, loading, error } = useApi(
+    () =>
+      searchAnime(query, {
+        limit: 30,
+        status: filters.status,
+        ageRating: filters.ageRating,
+        season: filters.season,
+        year: filters.year,
+        sortBy: filters.sortBy,
+      }),
+    [
+      query,
+      filters.status,
+      filters.ageRating,
+      filters.season,
+      filters.year,
+      filters.sortBy,
+    ],
+    { enabled: !!query, initialData: [] }
+  );
 
   const handleFilterChange = (filterType, value) => {
     const newFilters = {
@@ -186,21 +128,16 @@ function SearchResults() {
     (value) => value && value !== "relevance"
   );
 
-  const getUniqueYears = () => {
-    const years = originalResults
-      .map((anime) => {
-        const startDate = anime.attributes.startDate;
-        return startDate ? new Date(startDate).getFullYear() : null;
-      })
-      .filter((year) => year !== null)
-      .sort((a, b) => b - a);
-    return [...new Set(years)];
-  };
+  const currentYear = new Date().getFullYear();
+  const yearOptions = Array.from(
+    { length: currentYear - 1959 },
+    (_, i) => currentYear - i
+  );
 
   return (
     <div className="min-h-screen bg-transparent py-24 md:py-32">
       <div className="container mx-auto px-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
+        <div className="mb-8 flex flex-col gap-5">
           <h1 className="text-3xl md:text-5xl font-black text-white tracking-tight">
             {query ? (
               <>
@@ -214,21 +151,47 @@ function SearchResults() {
             )}
           </h1>
 
-          {query && (
+          {/* Inline search — refine without going back to the navbar */}
+          <form onSubmit={handleSearchSubmit} className="flex flex-col gap-3 sm:flex-row">
+            <div className="group relative flex-1">
+              <SearchIcon className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500 transition-colors group-focus-within:text-purple-400" />
+              <label htmlFor="page-search" className="sr-only">
+                Search anime
+              </label>
+              <Input
+                id="page-search"
+                name="q"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search anime..."
+                className="h-12 w-full rounded-xl border-white/10 bg-black/30 pl-12 text-white placeholder:text-gray-500 focus-visible:ring-purple-500/50"
+              />
+            </div>
             <Button
-              onClick={() => setShowFilters(!showFilters)}
-              variant={showFilters ? "secondary" : "outline"}
-              className={`h-12 px-6 rounded-xl border-white/10 gap-2 ${showFilters ? 'bg-purple-600 hover:bg-purple-700 text-white border-purple-500/50' : 'bg-black/20 text-gray-300 hover:bg-white/5'}`}
+              type="submit"
+              size="icon"
+              aria-label="Search"
+              className="h-12 w-12 shrink-0 rounded-xl bg-purple-600 text-white hover:bg-purple-700"
             >
-              <Filter className="w-4 h-4" />
-              <span>Filters</span>
-              {hasActiveFilters && (
-                <span className="bg-white text-purple-600 text-[10px] px-1.5 py-0.5 rounded-full font-bold ml-2">
-                  {Object.values(filters).filter((v) => v && v !== "relevance").length}
-                </span>
-              )}
+              <SearchIcon className="h-5 w-5" />
             </Button>
-          )}
+            {query && (
+              <Button
+                type="button"
+                onClick={() => setShowFilters(!showFilters)}
+                variant={showFilters ? "secondary" : "outline"}
+                className={`h-12 gap-2 rounded-xl border-white/10 px-6 ${showFilters ? "border-purple-500/50 bg-purple-600 text-white hover:bg-purple-700" : "bg-black/20 text-gray-300 hover:bg-white/5"}`}
+              >
+                <Filter className="h-4 w-4" />
+                <span>Filters</span>
+                {hasActiveFilters && (
+                  <span className="ml-1 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-purple-600">
+                    {Object.values(filters).filter((v) => v && v !== "relevance").length}
+                  </span>
+                )}
+              </Button>
+            )}
+          </form>
         </div>
 
         {/* Filters Panel */}
@@ -314,7 +277,7 @@ function SearchResults() {
                 placeholder="All"
                 options={[
                   { value: "", label: "All" },
-                  ...getUniqueYears().map((year) => ({
+                  ...yearOptions.map((year) => ({
                     value: year.toString(),
                     label: year.toString(),
                   })),
@@ -325,17 +288,11 @@ function SearchResults() {
         )}
 
         {loading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-            {Array.from({ length: 12 }).map((_, index) => (
-              <div key={index} className="flex flex-col gap-4">
-                <div className="aspect-[2/3] bg-white/5 rounded-2xl animate-pulse" />
-                <div className="flex flex-col gap-2">
-                  <div className="h-4 bg-white/5 rounded-full animate-pulse w-3/4" />
-                  <div className="h-3 bg-white/5 rounded-full animate-pulse w-1/2" />
-                </div>
-              </div>
+          <AnimeGrid>
+            {Array.from({ length: 16 }).map((_, index) => (
+              <AnimeCardSkeleton key={index} />
             ))}
-          </div>
+          </AnimeGrid>
         ) : error ? (
           <div className="min-h-[40vh] flex items-center justify-center">
             <div className="bg-red-500/10 border border-red-500/20 text-red-200 p-8 rounded-2xl max-w-lg text-center backdrop-blur-md">
@@ -343,7 +300,7 @@ function SearchResults() {
               <p className="opacity-80">{error}</p>
             </div>
           </div>
-        ) : searchResults.length === 0 ? (
+        ) : results.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-32 opacity-70">
             <SearchIcon className="w-24 h-24 mb-6 text-gray-700" />
             <p className="text-gray-400 text-xl font-medium mb-4">
@@ -368,20 +325,20 @@ function SearchResults() {
             {query && (
               <p className="text-gray-400 text-sm font-medium">
                 Found{" "}
-                <span className="text-white font-bold">{searchResults.length}</span>{" "}
-                result{searchResults.length !== 1 ? "s" : ""}
-                {hasActiveFilters && ` (filtered from ${originalResults.length})`}
+                <span className="text-white font-bold">{results.length}</span>{" "}
+                result{results.length !== 1 ? "s" : ""}
+                {hasActiveFilters && " with current filters"}
               </p>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-              {searchResults.map((anime, index) => (
+            <AnimeGrid>
+              {results.map((anime, index) => (
                 <AnimeCard
                   key={anime.id}
-                  anime={{ ...anime, priority: index < 6 }}
+                  anime={{ ...anime, priority: index < 8 }}
                 />
               ))}
-            </div>
+            </AnimeGrid>
           </div>
         )}
       </div>
@@ -395,12 +352,12 @@ export default function SearchPage() {
       fallback={
         <div className="min-h-screen pt-32">
           <div className="container mx-auto px-4">
-            <div className="h-12 bg-white/5 rounded-xl mb-8 animate-pulse w-64"></div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-              {Array.from({ length: 12 }).map((_, index) => (
-                <div key={index} className="aspect-[2/3] bg-white/5 rounded-2xl animate-pulse" />
+            <div className="mb-8 h-12 w-64 animate-pulse rounded-xl bg-white/5"></div>
+            <AnimeGrid>
+              {Array.from({ length: 16 }).map((_, index) => (
+                <AnimeCardSkeleton key={index} />
               ))}
-            </div>
+            </AnimeGrid>
           </div>
         </div>
       }

@@ -1,11 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import AnimeCard from "./AnimeCard";
+import AnimeGrid from "./AnimeGrid";
+import AnimeCardSkeleton from "./AnimeCardSkeleton";
 import Pagination from "@/components/ui/Pagination";
-import { Skeleton } from "@/components/ui/skeleton";
 import ErrorDisplay from "@/components/status/ErrorDisplay";
+import { useApi } from "@/hooks/useApi";
+import { getAnimeList } from "@/lib/anime-service";
 
 export default function AnimePaginatedList({
   title,
@@ -17,87 +20,35 @@ export default function AnimePaginatedList({
   const pageParam = searchParams.get("page");
   const currentPage = parseInt(pageParam || "1", 10);
 
-  const [animeList, setAnimeList] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [pagination, setPagination] = useState({
-    currentPage: currentPage,
-    totalPages: 1,
-    hasNextPage: false,
-    hasPreviousPage: false,
-  });
-
   const apiParamsString = JSON.stringify(apiParams);
 
-  const fetchAnimeList = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const { data, loading, error, refetch } = useApi(
+    () => getAnimeList({ endpoint, apiParams, page: currentPage, itemsPerPage }),
+    [endpoint, apiParamsString, currentPage, itemsPerPage],
+    { initialData: { items: [], totalPages: 1 } }
+  );
 
-    try {
-      const apiPath = `/api/v1${endpoint.startsWith("/") ? endpoint : "/" + endpoint}`;
-      const url = new URL(apiPath, window.location.origin);
+  const animeList = data.items;
+  const pagination = {
+    currentPage,
+    totalPages: data.totalPages,
+    hasNextPage: currentPage < data.totalPages,
+    hasPreviousPage: currentPage > 1,
+  };
 
-      // Add common pagination params
-      url.searchParams.append("page[limit]", itemsPerPage.toString());
-      url.searchParams.append(
-        "page[offset]",
-        ((currentPage - 1) * itemsPerPage).toString()
-      );
+  // Show skeletons on any load — initial or page change — so a pagination
+  // click gives immediate feedback instead of a frozen-feeling delay.
+  const showLoadingState = loading;
 
-      // Also add 'limit' for APIs that don't use page[limit]
-      url.searchParams.append("limit", itemsPerPage.toString());
-
-      const paramsObj = apiParamsString ? JSON.parse(apiParamsString) : {};
-
-      Object.entries(paramsObj).forEach(([key, value]) => {
-        if (typeof value === "object" && value !== null) {
-          Object.entries(value).forEach(([nestedKey, nestedValue]) => {
-            url.searchParams.append(`filter[${nestedKey}]`, nestedValue);
-          });
-        } else {
-          url.searchParams.append(key, value);
-        }
-      });
-
-      const response = await fetch(url.toString(), {
-        headers: {
-          "Content-Type": "application/json",
-        },
-        cache: "no-store",
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to fetch anime: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      
-      // Robustly handle different response formats
-      const list = Array.isArray(data) ? data : (data.data || []);
-      setAnimeList(list);
-
-      const total = data.meta?.count || (Array.isArray(data) ? data.length : list.length);
-      const totalPages = Math.ceil(total / itemsPerPage) || 1;
-
-      setPagination({
-        currentPage: currentPage,
-        totalPages: totalPages,
-        hasNextPage: currentPage < totalPages,
-        hasPreviousPage: currentPage > 1,
-      });
-    } catch (err) {
-      console.error("Error fetching anime list:", err);
-      setError(err.message || "Failed to load anime");
-    } finally {
-      setLoading(false);
-    }
-  }, [endpoint, apiParamsString, currentPage, itemsPerPage]);
-
+  // Scroll back to the top when the page changes (pagination sits at the bottom).
+  const mounted = useRef(false);
   useEffect(() => {
-    fetchAnimeList();
-  }, [fetchAnimeList]);
-
-  const showLoadingState = loading && animeList.length === 0;
+    if (mounted.current) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      mounted.current = true;
+    }
+  }, [currentPage]);
 
   return (
     <div className="min-h-screen bg-transparent py-24 md:py-32">
@@ -107,29 +58,23 @@ export default function AnimePaginatedList({
         </h1>
 
         {showLoadingState ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-            {Array.from({ length: 12 }).map((_, index) => (
-              <div key={index} className="flex flex-col gap-4">
-                <Skeleton className="aspect-[2/3] w-full rounded-2xl" />
-                <div className="flex flex-col gap-2">
-                  <Skeleton className="h-4 w-3/4 rounded-full" />
-                  <Skeleton className="h-3 w-1/2 rounded-full" />
-                </div>
-              </div>
+          <AnimeGrid>
+            {Array.from({ length: 16 }).map((_, index) => (
+              <AnimeCardSkeleton key={index} />
             ))}
-          </div>
+          </AnimeGrid>
         ) : error ? (
-          <ErrorDisplay title="Error" message={error} retryAction={fetchAnimeList} />
+          <ErrorDisplay title="Error" message={error} retryAction={refetch} />
         ) : (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
+            <AnimeGrid>
               {animeList.map((anime, index) => (
-                <AnimeCard 
-                  key={anime.id} 
-                  anime={{ ...anime, priority: index < 6 }} 
+                <AnimeCard
+                  key={anime.id}
+                  anime={{ ...anime, priority: index < 8 }}
                 />
               ))}
-            </div>
+            </AnimeGrid>
 
             <Pagination
               currentPage={pagination.currentPage}

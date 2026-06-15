@@ -1,42 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Layers } from "lucide-react";
+import SectionHeading from "@/components/ui/SectionHeading";
+import { useApi } from "@/hooks/useApi";
+import { getFranchise } from "@/lib/anime-service";
 
 export default function Franchise({ animeId }) {
-  const [relationships, setRelationships] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchFranchise = async () => {
-      setLoading(true);
-      try {
-        const response = await fetch(`/api/v1/anime/${animeId}/franchise`);
-        if (!response.ok) throw new Error("Failed to fetch franchise");
-        const data = await response.json();
-        
-        // Extract destination data from included
-        const included = data.included || [];
-        const enriched = (data.data || []).map(rel => {
-          const destId = rel.relationships?.destination?.data?.id;
-          const destination = included.find(inc => inc.id === destId && inc.type === "anime");
-          return { ...rel, destination };
-        }).filter(rel => rel.destination); // Only keep anime relationships
-
-        setRelationships(enriched);
-      } catch (err) {
-        console.error("Error fetching franchise:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (animeId) fetchFranchise();
-  }, [animeId]);
+  const { data: relationships, loading } = useApi(
+    () => getFranchise(animeId),
+    [animeId],
+    { enabled: !!animeId, initialData: [] }
+  );
 
   if (loading) {
     return (
@@ -55,10 +32,7 @@ export default function Franchise({ animeId }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-2">
-        <Layers className="w-6 h-6 text-purple-500" />
-        <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight">Franchise</h2>
-      </div>
+      <SectionHeading icon={Layers} title="Franchise" className="mb-0" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {relationships.map((rel) => {

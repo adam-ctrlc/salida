@@ -1,46 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Quote } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import SectionHeading from "@/components/ui/SectionHeading";
+import { useApi } from "@/hooks/useApi";
+import { getQuotes } from "@/lib/anime-service";
 
 export default function AnimeQuotes({ animeId }) {
-  const [quotes, setQuotes] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchQuotes = async () => {
-      setLoading(true);
-      try {
-        const response = await fetch(`/api/v1/anime/${animeId}/quotes`);
-        if (!response.ok) {
-          // If the API returns an error, just set quotes to empty instead of throwing
-          setQuotes([]);
-          return;
-        }
-        const data = await response.json();
-        
-        const included = data.included || [];
-        const enriched = (data.data || []).map(quote => {
-          const characterId = quote.relationships?.character?.data?.id;
-          const character = included.find(inc => 
-            inc.id === characterId && 
-            (inc.type === "characters" || inc.type === "character")
-          );
-          return { ...quote, character };
-        });
-
-        setQuotes(enriched);
-      } catch (err) {
-        console.error("Error fetching quotes:", err);
-        setQuotes([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (animeId) fetchQuotes();
-  }, [animeId]);
+  const { data: quotes, loading } = useApi(() => getQuotes(animeId), [animeId], {
+    enabled: !!animeId,
+    initialData: [],
+  });
 
   if (loading) {
     return (
@@ -55,10 +24,7 @@ export default function AnimeQuotes({ animeId }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-2">
-        <Quote className="w-6 h-6 text-purple-500" />
-        <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight">Memorable Quotes</h2>
-      </div>
+      <SectionHeading icon={Quote} title="Memorable Quotes" className="mb-0" />
 
       <div className="flex flex-col gap-4">
         {quotes.map((quote) => {

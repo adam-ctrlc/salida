@@ -1,38 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { ExternalLink, Tv } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useApi } from "@/hooks/useApi";
+import { getStreamingLinks } from "@/lib/anime-service";
 
 export default function StreamingLinks({ animeId }) {
-  const [links, setLinks] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchLinks = async () => {
-      setLoading(true);
-      try {
-        const response = await fetch(`/api/v1/anime/${animeId}/streaming-links`);
-        if (!response.ok) throw new Error("Failed to fetch streaming links");
-        const data = await response.json();
-        
-        const included = data.included || [];
-        const enriched = (data.data || []).map(link => {
-          const streamerId = link.relationships?.streamer?.data?.id;
-          const streamer = included.find(inc => inc.id === streamerId);
-          return { ...link, streamer };
-        });
-
-        setLinks(enriched);
-      } catch (err) {
-        console.error("Error fetching streaming links:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (animeId) fetchLinks();
-  }, [animeId]);
+  const { data: links, loading } = useApi(
+    () => getStreamingLinks(animeId),
+    [animeId],
+    { enabled: !!animeId, initialData: [] }
+  );
 
   if (loading) {
     return (

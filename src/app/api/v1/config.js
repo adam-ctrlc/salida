@@ -156,3 +156,68 @@ export function handleError(error, message = "Internal Server Error") {
     }
   );
 }
+
+// Forward Kitsu pagination params (page[limit]/page[offset]) onto a base param object.
+export function withPagination(searchParams, base = {}) {
+  const params = { ...base };
+  const limit = searchParams.get("page[limit]");
+  const offset = searchParams.get("page[offset]");
+  if (limit) params["page[limit]"] = limit;
+  if (offset) params["page[offset]"] = offset;
+  return params;
+}
+
+/**
+ * Build a Next.js GET route handler that proxies a Kitsu endpoint.
+ * Eliminates the rate-limit / response-ok / json / error boilerplate that
+ * every route shared.
+ *
+ * @param {Object} cfg
+ * @param {string|Function} cfg.endpoint   Kitsu path, or (id, searchParams) => path.
+ * @param {Function} [cfg.buildParams]     (searchParams, id) => params. May return a
+ *                                          Response to short-circuit (e.g. validation).
+ * @param {Function} [cfg.transform]       (data) => responseBody. Defaults to identity.
+ * @param {Function} [cfg.notOk]           (response) => Response|null. Handle specific
+ *                                          non-ok statuses before throwing.
+ * @param {string}   [cfg.errorMessage]    Message passed to handleError.
+ */
+export function createKitsuRoute({
+  endpoint,
+  buildParams,
+  transform,
+  notOk,
+  errorMessage = "Internal Server Error",
+} = {}) {
+  return async function GET(request, props) {
+    try {
+      const routeParams = props?.params ? await props.params : {};
+      const id = routeParams?.id;
+      const { searchParams } = new URL(request.url);
+
+      const path = typeof endpoint === "function" ? endpoint(id, searchParams) : endpoint;
+      const apiParams = buildParams ? buildParams(searchParams, id) : {};
+
+      // buildParams may short-circuit with a ready-made Response (validation, empties).
+      if (apiParams instanceof Response) return apiParams;
+
+      const response = await fetchKitsu(path, apiParams);
+
+      const rateLimitResponse = handleRateLimit(response);
+      if (rateLimitResponse) return rateLimitResponse;
+
+      if (!response.ok) {
+        if (notOk) {
+          const handled = await notOk(response);
+          if (handled) return handled;
+        }
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData?.errors?.[0]?.detail || response.statusText);
+      }
+
+      const data = await response.json();
+      return createResponse(transform ? transform(data) : data);
+    } catch (error) {
+      return handleError(error, errorMessage);
+    }
+  };
+}

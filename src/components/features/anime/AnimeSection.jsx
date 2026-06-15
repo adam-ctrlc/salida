@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { ChevronRight, Film } from "lucide-react";
 import AnimeCard from "./AnimeCard";
-import { Skeleton } from "@/components/ui/skeleton";
+import AnimeGrid from "./AnimeGrid";
+import AnimeCardSkeleton from "./AnimeCardSkeleton";
+import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/button";
 
 export default function AnimeSection({
@@ -18,45 +20,42 @@ export default function AnimeSection({
 
   return (
     <section className={`container mx-auto px-4 ${className || ""}`}>
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight">{title}</h2>
-        {viewMoreLink && (
-          <Button asChild variant="ghost" className="text-purple-400 hover:text-purple-300 hover:bg-purple-400/10 gap-2 font-bold rounded-xl h-10 px-4">
-            <Link href={viewMoreLink}>
-              View all
-              <ChevronRight className="w-4 h-4" />
-            </Link>
-          </Button>
-        )}
-      </div>
+      <SectionHeading
+        title={title}
+        action={
+          viewMoreLink && (
+            <Button
+              asChild
+              variant="ghost"
+              className="h-9 gap-1.5 rounded-xl px-3 text-sm font-bold text-purple-400 hover:bg-purple-400/10 hover:text-purple-300"
+            >
+              <Link href={viewMoreLink}>
+                View all
+                <ChevronRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          )
+        }
+      />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+      <AnimeGrid>
         {showLoadingPlaceholders ? (
-          Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="flex flex-col gap-4">
-              <Skeleton className="aspect-[2/3] w-full rounded-2xl" />
-              <div className="flex flex-col gap-2">
-                <Skeleton className="h-4 w-3/4 rounded-full" />
-                <Skeleton className="h-3 w-1/2 rounded-full" />
-              </div>
-            </div>
+          Array.from({ length: 8 }).map((_, index) => (
+            <AnimeCardSkeleton key={index} />
           ))
         ) : animeList && animeList.length > 0 ? (
           animeList.map((anime, index) => (
-            <AnimeCard 
-              key={anime.id} 
-              anime={{ ...anime, priority: index < 6 }} 
-            />
+            <AnimeCard key={anime.id} anime={{ ...anime, priority: index < 8 }} />
           ))
         ) : (
-          <div className="col-span-full flex flex-col items-center justify-center py-24 opacity-50">
-            <Film className="w-32 h-32 mb-4 text-gray-700" />
-            <p className="text-gray-400 text-lg font-bold">
+          <div className="col-span-full flex flex-col items-center justify-center rounded-2xl border border-white/5 bg-dots py-24 opacity-50">
+            <Film className="mb-4 h-24 w-24 text-gray-700" />
+            <p className="text-lg font-bold text-gray-400">
               No anime found in this category.
             </p>
           </div>
         )}
-      </div>
+      </AnimeGrid>
     </section>
   );
 }

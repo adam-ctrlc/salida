@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import { Star, MessageSquare, ThumbsUp, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import SectionHeading from "@/components/ui/SectionHeading";
+import { useApi } from "@/hooks/useApi";
+import { getReviews } from "@/lib/anime-service";
 
 function ReviewCard({ review }) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -114,38 +116,11 @@ function ReviewCard({ review }) {
 }
 
 export default function Reviews({ animeId }) {
-  const [reviews, setReviews] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchReviews = async () => {
-      setLoading(true);
-      try {
-        const response = await fetch(
-          `/api/v1/anime/${animeId}/reviews?limit=6`
-        );
-        if (!response.ok) throw new Error("Failed to fetch reviews");
-        const data = await response.json();
-
-        const included = data.included || [];
-        const enriched = (data.data || []).map((review) => {
-          const userId = review.relationships?.user?.data?.id;
-          const user = included.find(
-            (inc) => inc.id === userId && inc.type === "users"
-          );
-          return { ...review, user };
-        });
-
-        setReviews(enriched);
-      } catch (err) {
-        console.error("Error fetching reviews:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (animeId) fetchReviews();
-  }, [animeId]);
+  const { data: reviews, loading } = useApi(
+    () => getReviews(animeId, 6),
+    [animeId],
+    { enabled: !!animeId, initialData: [] }
+  );
 
   if (loading) {
     return (
@@ -166,12 +141,7 @@ export default function Reviews({ animeId }) {
   if (reviews.length === 0) {
     return (
       <div className="flex flex-col gap-6">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="w-6 h-6 text-purple-500" />
-          <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight">
-            Community Reviews
-          </h2>
-        </div>
+        <SectionHeading icon={MessageSquare} title="Community Reviews" className="mb-0" />
         <div className="bg-[#121212]/40 backdrop-blur-md border border-white/5 rounded-3xl p-12 text-center shadow-xl">
           <MessageSquare className="w-12 h-12 text-gray-700 mx-auto mb-4 opacity-50" />
           <p className="text-gray-400 font-medium">
@@ -184,12 +154,7 @@ export default function Reviews({ animeId }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-2">
-        <MessageSquare className="w-6 h-6 text-purple-500" />
-        <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight">
-          Community Reviews
-        </h2>
-      </div>
+      <SectionHeading icon={MessageSquare} title="Community Reviews" className="mb-0" />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {reviews.map((review) => (

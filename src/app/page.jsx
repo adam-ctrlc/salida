@@ -45,13 +45,17 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-transparent text-gray-100">
-      <div id="hero" className="p-4 md:p-6 lg:p-8 pb-0">
-        <div className="rounded-3xl overflow-hidden shadow-2xl shadow-purple-900/20 ring-1 ring-white/10">
+      <div id="hero" className="p-4 pb-0 md:p-6 md:pb-0 lg:p-8 lg:pb-0">
+        {/* Rounded top + sides only; bottom is borderless so the hero fades into the page */}
+        <div className="overflow-hidden rounded-t-3xl border-x border-t border-white/10">
           <Hero featuredAnime={trendingAnime?.slice(0, 5) || []} />
         </div>
       </div>
 
-      <div className="py-12 flex flex-col gap-12">
+      <div className="relative flex flex-col gap-14 py-12">
+        {/* Faint patterned backdrop for texture */}
+        <div className="bg-grid mask-fade pointer-events-none absolute inset-0 -z-10 opacity-50" />
+
         <div id="trending">
           <AnimeSection
             title="Trending Now"
