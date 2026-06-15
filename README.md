@@ -1,6 +1,6 @@
 # WatchAnime
 
-A modern, responsive anime discovery and streaming information platform built with Next.js 15, Tailwind CSS 4, and **shadcn/ui**. This application features a premium glassmorphic UI, real-time search capabilities, and deep integration with the Kitsu API to provide a comprehensive anime database experience.
+A modern, responsive anime discovery and streaming information platform built with Next.js 16, Tailwind CSS 4, and **shadcn/ui**. This application features a premium glassmorphic UI, real-time search capabilities, and deep integration with the Kitsu API to provide a comprehensive anime database experience.
 
 ## 🌟 Features
 
@@ -22,16 +22,18 @@ A modern, responsive anime discovery and streaming information platform built wi
 - **Streaming Links**: Direct links to official streaming platforms (Crunchyroll, Netflix, Hulu, etc.).
 
 ### 📺 Watch Experience
-- **Interactive Player**: A mock episode player interface with a responsive episode selector.
+- **Custom Player**: A custom-built player with a simulated playback engine — play/pause, ±10s seek, previous/next episode, a hover-expand volume slider, playback-speed and subtitle menus, and custom fullscreen.
+- **Playback Options**: Toggle autoplay, auto-play next, skip intro, loop, and a "lights off" theater mode.
+- **Episode Browser**: Compact episode list with list / numbers / grid views, search, and a season picker for multi-season shows.
 - **Mobile Optimized**: Enhanced controls and layout for viewing on smaller screens.
 
 ## 🛠 Tech Stack
 
-- **Framework**: [Next.js 15](https://nextjs.org/) (App Router)
+- **Framework**: [Next.js 16](https://nextjs.org/) (App Router)
 - **Language**: JavaScript / React 19
 - **Styling**: [Tailwind CSS 4](https://tailwindcss.com/) & [shadcn/ui](https://ui.shadcn.com/)
 - **Icons**: [Lucide React](https://lucide.dev/)
-- **Data Fetching**: Native Fetch with deduplication and chunking strategies
+- **Data Fetching**: Native Fetch via a shared service layer (`lib/anime-service`) and a `useApi` hook, plus SWR — with server-side dedup and chunking
 - **API**: [Kitsu API](https://kitsu.docs.apiary.io/) & Jikan API (Fallback)
 - **Utilities**: query-string, tailwind-merge, clsx
 
@@ -47,8 +49,8 @@ A modern, responsive anime discovery and streaming information platform built wi
 1.  **Clone the repository**
 
     ```bash
-    git clone https://github.com/adam-ctrlc/watchanime-fullstack.git
-    cd watchanime-fullstack
+    git clone https://github.com/adam-ctrlc/watchanime.git
+    cd watchanime
     ```
 
 2.  **Install dependencies**
@@ -90,11 +92,12 @@ src/
 │   ├── layout.jsx          # Root layout
 │   └── page.jsx            # Homepage (Hero + Categories)
 ├── components/             # Reusable React components
-│   ├── features/           # Feature-specific components (AnimeCard, etc.)
+│   ├── features/           # Feature-specific components (AnimeCard, AnimeGrid, etc.)
 │   ├── layout/             # Layout components (Navbar, Footer, Hero)
 │   ├── status/             # Status indicators (Loading, Error)
 │   └── ui/                 # shadcn/ui components (Button, Select, etc.)
-└── lib/                    # Utility functions
+├── hooks/                  # Shared hooks (useApi)
+└── lib/                    # API service layer (anime-service) & utilities
 ```
 
 ## 🎨 Design System
@@ -117,7 +120,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## 📄 License
 
-This project is open source and available under the [MIT License](LICENSE.md).
+This project is open source and available under the [Apache License 2.0](LICENSE.md).
 
 ## 🙏 Acknowledgements
 
