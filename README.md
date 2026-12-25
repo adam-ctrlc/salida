@@ -1,4 +1,4 @@
-# WatchAnime
+# Salida
 
 A modern, responsive anime discovery and streaming information platform built with Next.js 16, Tailwind CSS 4, and **shadcn/ui**. This application features a premium glassmorphic UI, real-time search capabilities, and deep integration with the Kitsu API to provide a comprehensive anime database experience.
 
@@ -32,7 +32,7 @@ A modern, responsive anime discovery and streaming information platform built wi
 - **Framework**: [Next.js 16](https://nextjs.org/) (App Router)
 - **Language**: JavaScript / React 19
 - **Styling**: [Tailwind CSS 4](https://tailwindcss.com/) & [shadcn/ui](https://ui.shadcn.com/)
-- **Icons**: [Lucide React](https://lucide.dev/)
+- **Icons**: [Material Symbols](https://fonts.google.com/icons) (`@material-symbols/svg-400`, bundled via SVGR)
 - **Data Fetching**: Native Fetch via a shared service layer (`lib/anime-service`) and a `useApi` hook, plus SWR — with server-side dedup and chunking
 - **API**: [Kitsu API](https://kitsu.docs.apiary.io/) & Jikan API (Fallback)
 - **Utilities**: query-string, tailwind-merge, clsx

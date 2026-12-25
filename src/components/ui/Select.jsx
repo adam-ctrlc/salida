@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./shadcn-select";
+import { cn } from "@/lib/utils";
 
 export default function Select({
   value,
@@ -15,7 +16,9 @@ export default function Select({
   options = [],
   placeholder = "Select option",
   label,
+  ariaLabel,
   className = "",
+  triggerClassName = "",
   id: providedId,
 }) {
   const generatedId = useId();
@@ -37,7 +40,11 @@ export default function Select({
         </label>
       )}
       <ShadcnSelect value={internalValue} onValueChange={handleValueChange}>
-        <SelectTrigger id={id} className="w-full bg-black/20 border-white/10 text-white rounded-xl h-10 px-4">
+        <SelectTrigger
+          id={id}
+          aria-label={ariaLabel}
+          className={cn("w-full bg-black/20 border-white/10 text-white rounded-full h-10 px-4", triggerClassName)}
+        >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent className="bg-[#121212] border-white/10 text-white">
@@ -45,7 +52,7 @@ export default function Select({
             <SelectItem 
               key={option.value || "__all__"} 
               value={option.value === "" ? "__all__" : option.value} 
-              className="focus:bg-purple-600 focus:text-white"
+              className="focus:bg-violet-600 focus:text-white"
             >
               {option.label}
             </SelectItem>

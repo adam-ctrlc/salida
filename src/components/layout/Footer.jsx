@@ -1,93 +1,57 @@
 "use client";
 
 import Link from "next/link";
-import { Home, Flame, Tv, Star, CalendarClock } from "lucide-react";
-
-const EXPLORE_LINKS = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/trending", label: "Trending", icon: Flame },
-  { href: "/popular", label: "Popular", icon: Tv },
-  { href: "/top-rated", label: "Top Rated", icon: Star },
-  { href: "/upcoming", label: "Upcoming", icon: CalendarClock },
-];
-
-function FooterHeading({ children }) {
-  return (
-    <h3 className="mb-5 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-white">
-      <span className="h-3.5 w-1 rounded-full bg-gradient-to-b from-purple-400 to-purple-700" />
-      {children}
-    </h3>
-  );
-}
+import { NAV_LINKS } from "@/components/layout/Sidebar";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="relative mt-24 overflow-hidden border-t border-white/10 text-gray-400">
-      {/* Top accent line */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-purple-500/40 to-transparent" />
-      {/* Texture + glow */}
-      <div className="bg-grid mask-fade pointer-events-none absolute inset-0 opacity-40" />
-      <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-2/3 -translate-x-1/2 rounded-full bg-purple-700/15 blur-3xl" />
-
-      <div className="container relative mx-auto px-6 py-14 md:py-16">
-        <div className="grid grid-cols-2 gap-10 md:grid-cols-12">
-          {/* Brand */}
-          <div className="col-span-2 flex flex-col gap-4 md:col-span-5">
-            <Link
-              href="/"
-              className="w-fit bg-gradient-to-r from-purple-300 to-pink-400 bg-clip-text text-2xl font-black text-transparent"
-            >
-              WatchAnime
-            </Link>
-            <p className="max-w-sm text-sm leading-relaxed text-gray-500">
-              Your ultimate destination for streaming anime. Discover the latest
-              trending hits, timeless classics, and hidden gems all in one place.
-            </p>
-          </div>
-
-          {/* Explore */}
-          <div className="md:col-span-3">
-            <FooterHeading>Explore</FooterHeading>
-            <ul className="flex flex-col gap-3 text-sm">
-              {EXPLORE_LINKS.map(({ href, label, icon: Icon }) => (
+    <footer className="mt-24 text-gray-400">
+      <div className="container mx-auto px-6 pb-8 md:px-8">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <p className="max-w-md text-xl font-bold leading-snug tracking-tight text-white md:text-2xl">
+            Trending hits, timeless classics, and hidden gems, all in one place.
+          </p>
+          <nav aria-label="Footer">
+            <ul className="flex flex-wrap gap-x-8 gap-y-1">
+              {NAV_LINKS.map(({ href, label }) => (
                 <li key={href}>
                   <Link
                     href={href}
-                    className="group flex items-center gap-2.5 text-gray-400 transition-colors hover:text-purple-400"
+                    className="block py-2 text-base font-medium text-gray-400 transition-colors hover:text-violet-400 focus-visible:text-violet-400"
                   >
-                    <Icon className="h-4 w-4 text-gray-600 transition-colors group-hover:text-purple-400" />
-                    <span className="transition-transform group-hover:translate-x-0.5">
-                      {label}
-                    </span>
+                    {label}
                   </Link>
                 </li>
               ))}
             </ul>
-          </div>
-
-          {/* Legal */}
-          <div className="col-span-2 md:col-span-4">
-            <FooterHeading>Legal</FooterHeading>
-            <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
-              <p className="text-xs leading-relaxed text-gray-500">
-                <span className="font-bold text-gray-400">Disclaimer:</span> This
-                site does not store any files on its server. All contents are
-                provided by non-affiliated third parties.
-              </p>
-            </div>
-          </div>
+          </nav>
         </div>
 
-        {/* Bottom bar */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/5 pt-6 text-xs text-gray-500 md:flex-row">
-          <p>
-            &copy; {currentYear}{" "}
-            <span className="font-bold text-gray-400">WatchAnime</span>. All
-            rights reserved.
+        {/* Full-width wordmark: the SVG scales the name to the container */}
+        <Link href="/" aria-label="Salida home" className="group mt-10 block md:mt-14">
+          <svg viewBox="8 -12 976 274" aria-hidden="true" className="w-full">
+            <text
+              x="0"
+              y="256"
+              fontSize="340"
+              textLength="1000"
+              lengthAdjust="spacingAndGlyphs"
+              className="fill-violet-600 font-black transition-colors group-hover:fill-violet-500"
+            >
+              Salida
+            </text>
+          </svg>
+        </Link>
+
+        <div className="mt-8 flex flex-col gap-3 text-xs leading-relaxed md:flex-row md:items-start md:justify-between md:gap-10">
+          <p className="shrink-0">&copy; {currentYear} Salida. All rights reserved.</p>
+          <p className="max-w-xl md:text-center">
+            This site does not store any files on its server. All contents are
+            provided by non-affiliated third parties.
           </p>
-          <p>Powered by Kitsu &amp; Jikan</p>
+          <p className="shrink-0">Powered by Kitsu &amp; Jikan</p>
         </div>
       </div>
     </footer>

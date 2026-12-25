@@ -1,31 +1,11 @@
 // All client-side data fetching lives here — components never call fetch() directly.
 // Each function returns ready-to-render data (already enriched/normalized).
 
-import { API_BASE_URL } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
+import { loadAllEpisodes } from "@/lib/episodes";
+import { toListPage } from "@/lib/anime-lists";
 
 const JIKAN_BASE_URL = "https://api.jikan.moe/v4";
-
-/**
- * Fetch JSON from our local /api/v1 layer.
- * @param {string} path  Path relative to API_BASE_URL (e.g. "/anime/123/quotes").
- * @param {Object} [opts]
- * @param {boolean} [opts.allowError=false]  Return null instead of throwing on !ok.
- */
-async function apiFetch(path, { allowError = false } = {}) {
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    if (allowError) return null;
-    const error = new Error(`Request failed: ${res.status} ${res.statusText}`);
-    error.status = res.status;
-    throw error;
-  }
-
-  return res.json();
-}
 
 /**
  * Join a JSON:API relationship onto each item using the response `included` array.
@@ -50,10 +30,8 @@ function enrich(json, relName, { typeFilter, key = relName } = {}) {
 // Anime
 // ---------------------------------------------------------------------------
 
-export async function getAnimeById(id, { include } = {}) {
-  const query = include ? `?include=${encodeURIComponent(include)}` : "";
-  const json = await apiFetch(`/anime/${id}${query}`);
-  return json.data;
+export async function getAnimeById(id) {
+  return (await apiFetch(`/anime/${id}`)).data;
 }
 
 export async function getCategories(animeId) {
@@ -61,9 +39,13 @@ export async function getCategories(animeId) {
   return json?.data || [];
 }
 
-export async function getEpisodes(animeId) {
-  const json = await apiFetch(`/anime/${animeId}/episodes`);
-  return json.data || [];
+export function getEpisodes(animeId) {
+  return loadAllEpisodes((limit, offset) =>
+    apiFetch(`/anime/${animeId}/episodes?page[limit]=${limit}&page[offset]=${offset}`, {
+      // A failed later page still leaves the first ones to show.
+      allowError: offset > 0,
+    })
+  );
 }
 
 export async function getStudios(animeId) {
@@ -73,19 +55,11 @@ export async function getStudios(animeId) {
   return (json.data || [])
     .filter((p) => p.attributes?.role === "studio")
     .map((p) => included.find((inc) => inc.id === p.relationships?.producer?.data?.id))
-    .filter(Boolean);
-}
-
-export async function getQuotes(animeId) {
-  try {
-    const json = await apiFetch(`/anime/${animeId}/quotes`);
-    return enrich(json, "character", {
-      typeFilter: (inc) => inc.type === "characters" || inc.type === "character",
+    // Kitsu lists some studios twice, such as "BONES" and "Bones".
+    .filter((studio, index, all) => {
+      const nameOf = (s) => s?.attributes?.name?.toLowerCase();
+      return nameOf(studio) && all.findIndex((s) => nameOf(s) === nameOf(studio)) === index;
     });
-  } catch {
-    // Quotes are optional; never surface an error for them.
-    return [];
-  }
 }
 
 export async function getStreamingLinks(animeId) {
@@ -114,32 +88,9 @@ export async function getRelatedAnime(animeId, categories) {
   return json.data || [];
 }
 
-const SEARCH_SORT_MAP = {
-  rating: "-averageRating",
-  year: "-startDate",
-  popularity: "-userCount",
-};
-
-export async function searchAnime(
-  query,
-  { limit = 20, status, ageRating, season, year, sortBy } = {}
-) {
-  const search = new URLSearchParams({ q: query, "page[limit]": String(limit) });
-  // Filter & sort server-side via Kitsu so results aren't limited to whatever
-  // happened to land in the first page of matches.
-  if (status) search.set("filter[status]", status);
-  if (ageRating) search.set("filter[ageRating]", ageRating);
-  if (season) search.set("filter[season]", season);
-  if (year) search.set("filter[seasonYear]", year);
-  if (sortBy && SEARCH_SORT_MAP[sortBy]) search.set("sort", SEARCH_SORT_MAP[sortBy]);
-
-  const json = await apiFetch(`/search?${search.toString()}`);
-  return json.data || [];
-}
-
 /**
  * Fetch a paginated anime list for an arbitrary listing endpoint.
- * @returns {{ items: Array, totalPages: number }}
+ * @returns {{ items: Array, total: number, totalPages: number }}
  */
 export async function getAnimeList({ endpoint, apiParams = {}, page = 1, itemsPerPage = 20 }) {
   const path = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
@@ -161,11 +112,7 @@ export async function getAnimeList({ endpoint, apiParams = {}, page = 1, itemsPe
   });
 
   const json = await apiFetch(`${path}?${search.toString()}`);
-  const items = Array.isArray(json) ? json : json.data || [];
-  const total = json?.meta?.count || items.length;
-  const totalPages = Math.ceil(total / itemsPerPage) || 1;
-
-  return { items, totalPages };
+  return toListPage(json, itemsPerPage);
 }
 
 // ---------------------------------------------------------------------------
@@ -183,27 +130,7 @@ function enrichKitsuCharacters(json) {
           (inc.type === "characters" || inc.type === "character")
       );
 
-      const voiceRefs = charRelation.relationships?.voices?.data || [];
-      const voiceIds = voiceRefs.map((ref) => ref.id);
-      const voiceActors = included
-        .filter((inc) => inc.type === "voices" && voiceIds.includes(inc.id))
-        .map((v) => {
-          const personId = v.relationships?.person?.data?.id;
-          const person = included.find(
-            (inc) => inc.id === personId && inc.type === "people"
-          );
-          if (!person) return null;
-          return {
-            ...person,
-            attributes: {
-              ...person.attributes,
-              url: `https://kitsu.io/people/${person.id}`,
-            },
-          };
-        })
-        .filter(Boolean);
-
-      return { ...charRelation, characterData, voiceActors, source: "kitsu" };
+      return { ...charRelation, characterData };
     })
     .filter((c) => c.characterData);
 }
@@ -227,7 +154,6 @@ function mapJikanCharacters(jikanData) {
           url: va.person.url,
         },
       })),
-    source: "jikan",
   }));
 }
 

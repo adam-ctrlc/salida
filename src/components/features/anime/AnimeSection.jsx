@@ -1,12 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Film } from "lucide-react";
+import ChevronRight from "@material-symbols/svg-400/rounded/chevron_right.svg";
+import Film from "@material-symbols/svg-400/rounded/movie.svg";
 import AnimeCard from "./AnimeCard";
-import AnimeGrid from "./AnimeGrid";
 import AnimeCardSkeleton from "./AnimeCardSkeleton";
+import { ANIME_GRID_CLASS } from "./AnimeGrid";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+// 5 per row, 10 in total. Phones show 3 per row and drop the 10th so no row has a gap.
+const GRID_CLASS =
+  "grid grid-cols-3 gap-3 sm:grid-cols-5 md:gap-4 max-sm:[&>:nth-child(10)]:hidden";
+const CARD_COUNT = 10;
+
+// For full-width pages: the same cards per row as the list pages, cut to one full
+// row (two on phones and small tablets, where a row holds few cards).
+const SINGLE_ROW_CLASS = cn(
+  ANIME_GRID_CLASS,
+  "max-sm:[&>:nth-child(n+7)]:hidden sm:max-md:[&>:nth-child(n+9)]:hidden lg:max-xl:[&>:nth-child(n+7)]:hidden xl:max-2xl:[&>:nth-child(n+8)]:hidden 2xl:[&>:nth-child(n+9)]:hidden"
+);
 
 export default function AnimeSection({
   title,
@@ -14,12 +28,13 @@ export default function AnimeSection({
   viewMoreLink,
   loading,
   className,
+  singleRow = false,
 }) {
   const showLoadingPlaceholders =
     loading && (!animeList || animeList.length === 0);
 
   return (
-    <section className={`container mx-auto px-4 ${className || ""}`}>
+    <section className={className}>
       <SectionHeading
         title={title}
         action={
@@ -27,7 +42,7 @@ export default function AnimeSection({
             <Button
               asChild
               variant="ghost"
-              className="h-9 gap-1.5 rounded-xl px-3 text-sm font-bold text-purple-400 hover:bg-purple-400/10 hover:text-purple-300"
+              className="h-9 gap-1.5 rounded-full px-3 text-sm font-bold text-violet-300 hover:bg-white/10 hover:text-white"
             >
               <Link href={viewMoreLink}>
                 View all
@@ -38,14 +53,14 @@ export default function AnimeSection({
         }
       />
 
-      <AnimeGrid>
+      <div className={singleRow ? SINGLE_ROW_CLASS : GRID_CLASS}>
         {showLoadingPlaceholders ? (
-          Array.from({ length: 8 }).map((_, index) => (
+          Array.from({ length: CARD_COUNT }).map((_, index) => (
             <AnimeCardSkeleton key={index} />
           ))
         ) : animeList && animeList.length > 0 ? (
-          animeList.map((anime, index) => (
-            <AnimeCard key={anime.id} anime={{ ...anime, priority: index < 8 }} />
+          animeList.slice(0, CARD_COUNT).map((anime) => (
+            <AnimeCard key={anime.id} anime={anime} />
           ))
         ) : (
           <div className="col-span-full flex flex-col items-center justify-center rounded-2xl border border-white/5 bg-dots py-24 opacity-50">
@@ -55,7 +70,7 @@ export default function AnimeSection({
             </p>
           </div>
         )}
-      </AnimeGrid>
+      </div>
     </section>
   );
 }

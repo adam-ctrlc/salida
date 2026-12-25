@@ -7,7 +7,7 @@ function Skeleton({
   return (
     <div
       data-slot="skeleton"
-      className={cn("bg-gray-800/50 backdrop-blur-sm border border-white/5 animate-pulse rounded-md", className)}
+      className={cn("bg-gray-800/50 animate-pulse rounded-full", className)}
       {...props} />
   );
 }

@@ -1,323 +1,331 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Play, Search, LayoutGrid, List, Hash } from "lucide-react";
+import Play from "@material-symbols/svg-400/rounded/play_arrow-fill.svg";
+import Search from "@material-symbols/svg-400/rounded/search.svg";
+import LayoutGrid from "@material-symbols/svg-400/rounded/grid_view.svg";
+import List from "@material-symbols/svg-400/rounded/format_list_bulleted.svg";
+import Hash from "@material-symbols/svg-400/rounded/tag.svg";
+import Expand from "@material-symbols/svg-400/rounded/open_in_full.svg";
+import Close from "@material-symbols/svg-400/rounded/close.svg";
+import ChevronLeft from "@material-symbols/svg-400/rounded/chevron_left.svg";
+import ChevronRight from "@material-symbols/svg-400/rounded/chevron_right.svg";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/shadcn-select";
+import IconButton from "@/components/ui/IconButton";
+import SectionHeading from "@/components/ui/SectionHeading";
+import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
-export default function EpisodeSelector({
-  episodes,
-  currentEpisodeId,
-  onSelectEpisode,
-  anime,
-}) {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [imgErrors, setImgErrors] = useState({});
-  const [viewMode, setViewMode] = useState("list");
+const VIEW_MODES = [
+  { key: "grid", label: "Grid View", icon: LayoutGrid },
+  { key: "list", label: "List View", icon: List },
+  { key: "numbers", label: "Number View", icon: Hash },
+];
 
-  // Group episodes by season; show a season picker only when there's more than one.
-  const seasons = [
-    ...new Set(
-      (episodes || [])
-        .map((e) => e.attributes.seasonNumber)
-        .filter((s) => s != null)
-    ),
-  ].sort((a, b) => a - b);
-  const hasMultipleSeasons = seasons.length > 1;
-  const initialSeason =
-    (episodes || []).find((e) => e.id === currentEpisodeId)?.attributes
-      ?.seasonNumber ?? seasons[0];
-  const [selectedSeason, setSelectedSeason] = useState(
-    initialSeason != null ? String(initialSeason) : ""
+const LIST_CLASS = {
+  grid: "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5",
+  list: "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
+  numbers: "grid grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-2",
+};
+
+const getTitle = (episode) =>
+  episode.attributes.canonicalTitle || `Episode ${episode.attributes.number}`;
+
+function EpisodeThumbnail({ episode, anime, isCurrent, sizes }) {
+  const [failed, setFailed] = useState(false);
+  const src = episode.attributes.thumbnail?.original || anime.attributes.posterImage?.small;
+
+  return (
+    <span className="relative block aspect-video w-full overflow-hidden rounded-xl bg-white/10">
+      {src && !failed && (
+        <Image
+          src={src}
+          alt=""
+          fill
+          sizes={sizes}
+          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          onError={() => setFailed(true)}
+        />
+      )}
+      {isCurrent && (
+        <span className="absolute inset-0 flex items-center justify-center bg-black/50">
+          <Play className="size-8 text-white" />
+        </span>
+      )}
+    </span>
   );
+}
 
-  if (!episodes || episodes.length === 0) {
+function EpisodeButton({ episode, anime, isCurrent, onSelect, view, sizes }) {
+  const { number, airdate } = episode.attributes;
+  const title = getTitle(episode);
+  const buttonProps = {
+    type: "button",
+    onClick: () => onSelect(number),
+    "aria-current": isCurrent ? "true" : undefined,
+  };
+  const focusClass = "outline-none focus-visible:ring-2 focus-visible:ring-violet-300";
+
+  if (view === "numbers") {
     return (
-      <div className="rounded-lg bg-gray-800 p-6">
-        <h3 className="mb-4 text-lg font-semibold text-white">Episodes</h3>
-        <p className="py-4 text-center text-gray-400">
-          No episodes available for this anime.
-        </p>
-      </div>
+      <button
+        {...buttonProps}
+        aria-label={`Episode ${number}: ${title}`}
+        data-tooltip={title}
+        className={cn(
+          "flex aspect-square w-full cursor-pointer items-center justify-center rounded-full text-sm font-bold transition-colors",
+          focusClass,
+          isCurrent
+            ? "bg-violet-600 text-white"
+            : "bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white"
+        )}
+      >
+        {number}
+      </button>
     );
   }
 
-  const seasonEpisodes = hasMultipleSeasons
-    ? episodes.filter(
-        (e) => String(e.attributes.seasonNumber) === selectedSeason
-      )
-    : episodes;
+  const isList = view === "list";
+  return (
+    <button
+      {...buttonProps}
+      className={cn(
+        "group flex w-full cursor-pointer rounded-xl text-left",
+        focusClass,
+        isList ? "items-center gap-3" : "flex-col gap-2"
+      )}
+    >
+      <span className={isList ? "w-32 shrink-0" : "w-full"}>
+        <EpisodeThumbnail episode={episode} anime={anime} isCurrent={isCurrent} sizes={sizes} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            "line-clamp-2 text-sm font-bold leading-snug transition-colors",
+            isCurrent ? "text-violet-300" : "text-white group-hover:text-violet-300"
+          )}
+        >
+          {title}
+        </span>
+        <span className="mt-1 flex flex-wrap gap-x-2.5 text-xs text-gray-300">
+          <span className="font-bold text-violet-300">Ep {number}</span>
+          {airdate && <span>{formatDate(airdate)}</span>}
+        </span>
+      </span>
+    </button>
+  );
+}
 
-  const filteredEpisodes = seasonEpisodes.filter((episode) => {
-    const title =
-      episode.attributes.canonicalTitle ||
-      `Episode ${episode.attributes.number}`;
-    const episodeNumber = episode.attributes.number?.toString() || "";
+// The popped-out list: every episode at once, with search and other views.
+function EpisodeDialog({ episodes, currentEpisodeId, onSelect, onClose, anime }) {
+  const dialogRef = useRef(null);
+  const listRef = useRef(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [viewMode, setViewMode] = useState("grid");
 
+  // Season buttons appear only when the show spans more than one season.
+  const seasons = [
+    ...new Set(episodes.map((e) => e.attributes.seasonNumber).filter((s) => s != null)),
+  ].sort((a, b) => a - b);
+  const [season, setSeason] = useState(
+    () => episodes.find((e) => e.id === currentEpisodeId)?.attributes.seasonNumber ?? seasons[0]
+  );
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog.open) dialog.showModal();
+  }, []);
+
+  // Open on the playing episode.
+  useEffect(() => {
+    const list = listRef.current;
+    const current = list?.querySelector('[aria-current="true"]');
+    if (!current) return;
+    const offset = current.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    list.scrollTop += offset - list.clientHeight / 3;
+  }, [viewMode, season]);
+
+  const current = episodes.find((e) => e.id === currentEpisodeId);
+  const backdrop =
+    current?.attributes.thumbnail?.original ||
+    anime.attributes.coverImage?.large ||
+    anime.attributes.posterImage?.large;
+
+  const query = searchQuery.trim().toLowerCase();
+  const visible = episodes.filter((episode) => {
+    if (seasons.length > 1 && episode.attributes.seasonNumber !== season) return false;
     return (
-      title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      episodeNumber.includes(searchQuery)
+      getTitle(episode).toLowerCase().includes(query) ||
+      String(episode.attributes.number ?? "").includes(query)
     );
   });
 
-  const handleImageError = (episodeId) => {
-    setImgErrors((prev) => ({ ...prev, [episodeId]: true }));
-  };
-
-  const viewModes = [
-    { key: "list", icon: List },
-    { key: "numbers", icon: Hash },
-    { key: "grid", icon: LayoutGrid },
-  ];
-
   return (
-    <div className="flex h-full flex-col bg-transparent">
-      <div className="border-b border-white/5 p-3.5">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="h-6 w-1.5 rounded-full bg-gradient-to-b from-purple-400 to-purple-700 shadow-[0_0_10px_rgba(168,85,247,0.6)]" />
-            <h3 className="text-base font-black tracking-tight text-white">
-              Episodes
-            </h3>
-            <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-gray-400">
-              {seasonEpisodes.length}
-            </span>
-          </div>
+    <dialog
+      ref={dialogRef}
+      aria-label="All episodes"
+      onClose={onClose}
+      onClick={(e) => e.target === dialogRef.current && dialogRef.current.close()}
+      className="m-auto h-[85dvh] max-h-none w-[calc(100%-1.5rem)] max-w-6xl overflow-hidden rounded-2xl bg-neutral-950 text-white backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+    >
+      {/* The playing episode's art, blurred, so the panel feels part of the video */}
+      {backdrop && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <Image src={backdrop} alt="" fill sizes="640px" className="scale-125 object-cover blur-2xl" />
+          <div className="absolute inset-0 bg-black/60" />
+        </div>
+      )}
 
-          <div className="flex gap-1 rounded-lg border border-white/5 bg-white/5 p-1">
-            {viewModes.map(({ key, icon: Icon }) => (
+      <div className="relative flex h-full flex-col gap-4 p-4 md:p-6">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-2xl font-black tracking-tight">All Episodes</h2>
+          <IconButton icon={Close} label="Close" onClick={() => dialogRef.current.close()} />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-gray-200" />
+            <Input
+              type="search"
+              aria-label="Search episodes"
+              placeholder={`Search ${episodes.length} episodes`}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-11 rounded-full border-0 bg-white/10 pl-12 pr-5 text-white placeholder:text-gray-200 focus-visible:ring-2 focus-visible:ring-violet-400 dark:bg-white/10"
+            />
+          </div>
+          {VIEW_MODES.map(({ key, label, icon }) => (
+            <IconButton
+              key={key}
+              icon={icon}
+              label={label}
+              active={viewMode === key}
+              onClick={() => setViewMode(key)}
+              iconClassName="size-5"
+            />
+          ))}
+        </div>
+
+        {seasons.length > 1 && (
+          <div className="flex flex-wrap gap-2">
+            {seasons.map((s) => (
               <Button
-                key={key}
+                key={s}
                 variant="ghost"
-                size="icon"
-                onClick={() => setViewMode(key)}
-                className={`h-7 w-7 rounded-md transition-all ${
-                  viewMode === key
-                    ? "bg-purple-600 text-white hover:bg-purple-600"
-                    : "text-gray-400 hover:bg-white/5 hover:text-white"
-                }`}
+                onClick={() => setSeason(s)}
+                aria-pressed={season === s}
+                className={cn(
+                  "h-9 rounded-full px-4 text-sm font-bold",
+                  season === s
+                    ? "bg-violet-600 text-white hover:bg-violet-600 dark:hover:bg-violet-600"
+                    : "bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white"
+                )}
               >
-                <Icon className="h-3.5 w-3.5" />
+                Season {s}
               </Button>
             ))}
           </div>
-        </div>
-
-        {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-          <label htmlFor="episode-search" className="sr-only">
-            Search episodes
-          </label>
-          <Input
-            id="episode-search"
-            name="episode-search"
-            className="h-9 rounded-lg border-white/5 bg-white/5 pl-9 text-sm focus-visible:ring-purple-500/50"
-            placeholder="Search episodes..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
-
-        {/* Season picker — only when the show spans more than one season */}
-        {hasMultipleSeasons && (
-          <Select value={selectedSeason} onValueChange={setSelectedSeason}>
-            <SelectTrigger className="mt-3 h-9 w-full rounded-lg border-white/5 bg-white/5 text-sm text-white focus-visible:ring-purple-500/50">
-              <SelectValue placeholder="Select season" />
-            </SelectTrigger>
-            <SelectContent className="border-white/10 bg-[#121212] text-white">
-              {seasons.map((s) => (
-                <SelectItem
-                  key={s}
-                  value={String(s)}
-                  className="text-gray-200 focus:bg-white/10 focus:text-white"
-                >
-                  Season {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         )}
-      </div>
 
-      <div className="custom-scrollbar max-h-[560px] flex-1 overflow-y-auto">
-        {filteredEpisodes.length === 0 ? (
-          <p className="p-4 text-center text-sm text-gray-400">
-            No episodes match your search.
-          </p>
-        ) : viewMode === "numbers" ? (
-          /* Compact number grid — densest view for long series */
-          <div className="grid grid-cols-5 gap-1.5 p-3">
-            {filteredEpisodes.map((episode) => {
-              const isCurrentEpisode = episode.id === currentEpisodeId;
-              const episodeNumber = episode.attributes.number;
-              return (
-                <button
-                  key={episode.id}
-                  onClick={() => onSelectEpisode(episodeNumber)}
-                  title={
-                    episode.attributes.canonicalTitle ||
-                    `Episode ${episodeNumber}`
-                  }
-                  className={`flex aspect-square items-center justify-center rounded-lg text-sm font-bold transition-all ${
-                    isCurrentEpisode
-                      ? "bg-purple-600 text-white shadow-lg shadow-purple-900/40"
-                      : "bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  {episodeNumber}
-                </button>
-              );
-            })}
-          </div>
-        ) : viewMode === "list" ? (
-          <ul className="divide-y divide-white/5">
-            {filteredEpisodes.map((episode) => {
-              const isCurrentEpisode = episode.id === currentEpisodeId;
-              const episodeNumber = episode.attributes.number;
-              const title =
-                episode.attributes.canonicalTitle || `Episode ${episodeNumber}`;
-              const thumbnail =
-                episode.attributes.thumbnail?.original ||
-                anime.attributes.posterImage?.small;
-              const hasImgError = imgErrors[episode.id];
-
-              return (
-                <li
-                  key={episode.id}
-                  className={`group flex cursor-pointer items-center gap-3 px-3 py-2 transition-all duration-200 ${
-                    isCurrentEpisode
-                      ? "bg-purple-600/10"
-                      : "hover:bg-white/5"
-                  }`}
-                  onClick={() => onSelectEpisode(episode.attributes.number)}
-                >
-                  <div className="relative aspect-video w-20 flex-shrink-0 overflow-hidden rounded-md border border-white/5">
-                    {thumbnail && !hasImgError ? (
-                      <Image
-                        src={thumbnail}
-                        alt={title}
-                        fill
-                        sizes="80px"
-                        className="object-cover transition-transform duration-500 group-hover:scale-110"
-                        onError={() => handleImageError(episode.id)}
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gray-800">
-                        <span className="text-[8px] uppercase text-gray-500">
-                          No img
-                        </span>
-                      </div>
-                    )}
-
-                    {isCurrentEpisode && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-purple-600/40 backdrop-blur-[1px]">
-                        <Play className="h-4 w-4 fill-white text-white" />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex min-w-0 flex-grow flex-col justify-center gap-0.5">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`rounded px-1 py-0.5 text-[9px] font-black ${
-                          isCurrentEpisode
-                            ? "bg-purple-600 text-white"
-                            : "bg-white/10 text-gray-400"
-                        }`}
-                      >
-                        {episodeNumber}
-                      </span>
-                      <h4
-                        className={`truncate text-xs font-bold ${
-                          isCurrentEpisode
-                            ? "text-purple-400"
-                            : "text-gray-300 group-hover:text-white"
-                        }`}
-                      >
-                        {title}
-                      </h4>
-                    </div>
-                    {episode.attributes.airdate && (
-                      <p className="text-[9px] text-gray-500">
-                        {new Date(episode.attributes.airdate).toLocaleDateString(
-                          undefined,
-                          { year: "numeric", month: "short", day: "numeric" }
-                        )}
-                      </p>
-                    )}
-                  </div>
+        <div ref={listRef} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-1">
+          {visible.length === 0 ? (
+            <p className="py-16 text-center text-lg font-bold text-gray-300">
+              No episodes match your search.
+            </p>
+          ) : (
+            <ul className={LIST_CLASS[viewMode]}>
+              {visible.map((episode) => (
+                <li key={episode.id}>
+                  <EpisodeButton
+                    episode={episode}
+                    anime={anime}
+                    isCurrent={episode.id === currentEpisodeId}
+                    onSelect={(number) => {
+                      onSelect(number);
+                      dialogRef.current.close();
+                    }}
+                    view={viewMode}
+                    sizes={viewMode === "list" ? "128px" : "(max-width: 640px) 50vw, 220px"}
+                  />
                 </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 p-3">
-            {filteredEpisodes.map((episode) => {
-              const isCurrentEpisode = episode.id === currentEpisodeId;
-              const episodeNumber = episode.attributes.number;
-              const title =
-                episode.attributes.canonicalTitle || `Episode ${episodeNumber}`;
-              const thumbnail =
-                episode.attributes.thumbnail?.original ||
-                anime.attributes.posterImage?.small;
-              const hasImgError = imgErrors[episode.id];
-
-              return (
-                <div
-                  key={episode.id}
-                  className={`group relative aspect-video cursor-pointer overflow-hidden rounded-xl border bg-white/5 transition-all ${
-                    isCurrentEpisode
-                      ? "border-purple-500 ring-1 ring-purple-500"
-                      : "border-white/5 hover:border-white/10"
-                  }`}
-                  onClick={() => onSelectEpisode(episode.attributes.number)}
-                >
-                  {thumbnail && !hasImgError ? (
-                    <Image
-                      src={thumbnail}
-                      alt={title}
-                      fill
-                      sizes="(max-width: 640px) 50vw, 25vw"
-                      className="object-cover transition-transform duration-500 group-hover:scale-110"
-                      onError={() => handleImageError(episode.id)}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gray-800" />
-                  )}
-
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-
-                  <div className="absolute inset-x-2 bottom-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="rounded bg-purple-600 px-1 py-0.5 text-[10px] font-black text-white">
-                        EP {episodeNumber}
-                      </span>
-                      <h4 className="truncate text-[10px] font-bold text-white drop-shadow-md">
-                        {title}
-                      </h4>
-                    </div>
-                  </div>
-
-                  {isCurrentEpisode && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-purple-600/20">
-                      <Play className="h-8 w-8 fill-white text-white" />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
-    </div>
+    </dialog>
+  );
+}
+
+// One sideways-scrolling row under the player, which can pop out into the full list.
+export default function EpisodeSelector({ episodes, currentEpisodeId, onSelectEpisode, anime }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const rowRef = useRef(null);
+
+  // Keep the playing episode in view inside the row, without moving the page.
+  useEffect(() => {
+    const row = rowRef.current;
+    const current = row?.querySelector('[aria-current="true"]');
+    if (!current) return;
+    const offset = current.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    row.scrollTo({ left: row.scrollLeft + offset - row.clientWidth / 3, behavior: "smooth" });
+  }, [currentEpisodeId]);
+
+  const scrollRow = (direction) => {
+    const row = rowRef.current;
+    row.scrollBy({ left: direction * row.clientWidth * 0.8, behavior: "smooth" });
+  };
+
+  const arrowClass = "hidden size-9 sm:inline-flex";
+
+  return (
+    <section>
+      <SectionHeading
+        title="Episodes"
+        className="mb-4"
+        action={
+          <div className="flex items-center gap-1">
+            <IconButton icon={ChevronLeft} label="Scroll Left" onClick={() => scrollRow(-1)} className={arrowClass} />
+            <IconButton icon={ChevronRight} label="Scroll Right" onClick={() => scrollRow(1)} className={arrowClass} />
+            <Button
+              variant="ghost"
+              onClick={() => setIsOpen(true)}
+              aria-haspopup="dialog"
+              className="h-9 gap-2 rounded-full px-3 text-sm font-bold text-violet-300 hover:bg-white/10 hover:text-white"
+            >
+              View All {episodes.length}
+              <Expand className="size-4" />
+            </Button>
+          </div>
+        }
+      />
+
+      <ul ref={rowRef} className="custom-scrollbar flex gap-4 overflow-x-auto p-1 pb-3">
+        {episodes.map((episode) => (
+          <li key={episode.id} className="w-40 shrink-0 sm:w-52">
+            <EpisodeButton
+              episode={episode}
+              anime={anime}
+              isCurrent={episode.id === currentEpisodeId}
+              onSelect={onSelectEpisode}
+              view="grid"
+              sizes="208px"
+            />
+          </li>
+        ))}
+      </ul>
+
+      {isOpen && (
+        <EpisodeDialog
+          episodes={episodes}
+          currentEpisodeId={currentEpisodeId}
+          onSelect={onSelectEpisode}
+          onClose={() => setIsOpen(false)}
+          anime={anime}
+        />
+      )}
+    </section>
   );
 }

@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import ChevronLeft from "@material-symbols/svg-400/rounded/chevron_left.svg";
+import ChevronRight from "@material-symbols/svg-400/rounded/chevron_right.svg";
 import { Button } from "@/components/ui/button";
 
 export default function Pagination({
@@ -56,43 +57,42 @@ export default function Pagination({
 
   if (totalPages <= 1) return null;
 
+  const renderArrow = (label, Icon, page, enabled) => (
+    <Button
+      asChild={enabled}
+      disabled={!enabled}
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      data-tooltip={label}
+      className="size-9 rounded-full text-gray-400 hover:bg-white/5 hover:text-white disabled:opacity-20 sm:size-10"
+    >
+      {enabled ? (
+        <Link href={createPageURL(page)}>
+          <Icon className="size-6" />
+        </Link>
+      ) : (
+        <Icon className="size-6" />
+      )}
+    </Button>
+  );
+
   return (
     <div className='flex items-center justify-center my-12'>
-      <nav className='flex items-center gap-2 bg-[#121212]/60 backdrop-blur-xl p-2 rounded-2xl border border-white/10'>
-        {/* Previous page button */}
-        {hasPreviousPage ? (
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className="h-10 w-10 rounded-xl hover:bg-white/5 text-gray-400 hover:text-white"
-          >
-            <Link href={createPageURL(currentPage - 1)}>
-              <ChevronLeft className='h-5 w-5' />
-            </Link>
-          </Button>
-        ) : (
-          <Button
-            disabled
-            variant="ghost"
-            size="icon"
-            className="h-10 w-10 rounded-xl opacity-20 cursor-not-allowed"
-          >
-            <ChevronLeft className='h-5 w-5' />
-          </Button>
-        )}
+      <nav className='flex items-center gap-1 sm:gap-2 bg-[#121212]/60 backdrop-blur-xl p-2 rounded-full border border-white/10'>
+        {renderArrow("Previous Page", ChevronLeft, currentPage - 1, hasPreviousPage)}
 
         {/* Page numbers */}
         <div className="flex items-center gap-1">
           {getPageNumbers().map((pageNumber, index) =>
             pageNumber === '...' ? (
-              <span key={`ellipsis-${index}`} className='w-10 text-center text-gray-500'>
+              <span key={`ellipsis-${index}`} className='w-6 sm:w-10 text-center text-gray-500'>
                 ...
               </span>
             ) : currentPage === pageNumber ? (
               <Button
                 key={pageNumber}
-                className='h-10 w-10 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold shadow-lg shadow-purple-900/20'
+                className='h-9 w-9 sm:h-10 sm:w-10 rounded-full bg-violet-600 hover:bg-violet-700 text-white font-bold shadow-lg shadow-violet-900/20'
               >
                 {pageNumber}
               </Button>
@@ -101,7 +101,7 @@ export default function Pagination({
                 key={pageNumber}
                 asChild
                 variant="ghost"
-                className='h-10 w-10 rounded-xl text-gray-400 hover:text-white hover:bg-white/5'
+                className='h-9 w-9 sm:h-10 sm:w-10 rounded-full text-gray-400 hover:text-white hover:bg-white/5'
               >
                 <Link href={createPageURL(pageNumber)}>
                   {pageNumber}
@@ -111,28 +111,7 @@ export default function Pagination({
           )}
         </div>
 
-        {/* Next page button */}
-        {hasNextPage ? (
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className="h-10 w-10 rounded-xl hover:bg-white/5 text-gray-400 hover:text-white"
-          >
-            <Link href={createPageURL(currentPage + 1)}>
-              <ChevronRight className='h-5 w-5' />
-            </Link>
-          </Button>
-        ) : (
-          <Button
-            disabled
-            variant="ghost"
-            size="icon"
-            className="h-10 w-10 rounded-xl opacity-20 cursor-not-allowed"
-          >
-            <ChevronRight className='h-5 w-5' />
-          </Button>
-        )}
+        {renderArrow("Next Page", ChevronRight, currentPage + 1, hasNextPage)}
       </nav>
     </div>
   );

@@ -27,15 +27,26 @@ const nextConfig = {
     ],
   },
   reactStrictMode: true,
-  // Removed swcMinify and experimental.appDir as they're unrecognized
-  // Ensure proper handling of API routes and dynamic paths
-  async rewrites() {
-    return [
-      {
-        source: '/api/:path*',
-        destination: '/api/:path*',
+  experimental: {
+    // Pages visited in the last few minutes open again without asking the server.
+    staleTimes: { dynamic: 180, static: 300 },
+  },
+  // Material Symbols are imported as .svg files and compiled to React components.
+  turbopack: {
+    rules: {
+      '*.svg': {
+        loaders: [
+          {
+            loader: '@svgr/webpack',
+            options: {
+              icon: true,
+              svgProps: { fill: 'currentColor', 'aria-hidden': 'true' },
+            },
+          },
+        ],
+        as: '*.js',
       },
-    ];
+    },
   },
 };
 

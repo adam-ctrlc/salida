@@ -1,12 +1,58 @@
-export const KITSU_BASE_URL = "https://kitsu.io/api/edge";
+const KITSU_BASE_URL = "https://kitsu.io/api/edge";
 
-export const corsHeaders = {
+// Anime data changes slowly: Kitsu is asked at most once an hour for the same thing.
+const CACHE_SECONDS = 3600;
+
+// Browsers reuse an answer for 5 minutes, then refresh it in the background.
+const CACHE_CONTROL = `public, max-age=300, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=86400`;
+
+// Fields no page uses. "description" repeats the synopsis or is a long biography.
+const UNUSED_FIELDS = new Set([
+  "description",
+  "contentFormatted",
+  "ratingFrequencies",
+  "coverImageTopOffset",
+  "abbreviatedTitles",
+  "otherNames",
+  "updatedAt",
+]);
+const USER_FIELDS = new Set(["name", "avatar"]);
+
+function slimResource({ id, type, attributes = {}, relationships = {} }) {
+  const slim = { id, type, attributes: {} };
+  for (const [key, value] of Object.entries(attributes || {})) {
+    if (UNUSED_FIELDS.has(key) || (type === "users" && !USER_FIELDS.has(key))) continue;
+    if (value?.meta?.dimensions) {
+      const { meta, ...sizes } = value;
+      slim.attributes[key] = sizes;
+    } else {
+      slim.attributes[key] = value;
+    }
+  }
+  const linked = Object.entries(relationships || {}).filter(([, value]) => value?.data);
+  if (linked.length) {
+    slim.relationships = Object.fromEntries(linked.map(([key, { data }]) => [key, { data }]));
+  }
+  return slim;
+}
+
+/** Cut a Kitsu response down to what the pages use (its links alone are about a third of it). */
+export function slimKitsu(json) {
+  const slim = { data: json.data };
+  if (Array.isArray(json.data)) slim.data = json.data.map(slimResource);
+  else if (json.data) slim.data = slimResource(json.data);
+  if (json.included?.length) slim.included = json.included.map(slimResource);
+  if (json.meta) slim.meta = json.meta;
+  return slim;
+}
+
+const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
-export function handleRateLimit(response, limit = 10) {
+function handleRateLimit(response, limit = 10) {
   if (response.status === 429) {
     return Response.json(
       {
@@ -133,6 +179,7 @@ async function _fetchKitsuSingle(endpoint, params = {}, options = {}) {
   };
 
   return fetch(url.toString(), {
+    next: { revalidate: CACHE_SECONDS },
     ...options,
     headers: { ...defaultHeaders, ...(options.headers || {}) },
   });
@@ -142,11 +189,11 @@ async function _fetchKitsuSingle(endpoint, params = {}, options = {}) {
 export function createResponse(data, status = 200) {
   return Response.json(data, {
     status,
-    headers: { ...corsHeaders },
+    headers: { ...corsHeaders, ...(status === 200 && { "Cache-Control": CACHE_CONTROL }) },
   });
 }
 
-export function handleError(error, message = "Internal Server Error") {
+function handleError(error, message = "Internal Server Error") {
   console.error(message, error);
   return Response.json(
     { error: message, details: error.message },
@@ -157,9 +204,22 @@ export function handleError(error, message = "Internal Server Error") {
   );
 }
 
-// Forward Kitsu pagination params (page[limit]/page[offset]) onto a base param object.
+// Filters a listing page may pass through to Kitsu.
+const LIST_FILTERS = [
+  "filter[text]",
+  "filter[categories]",
+  "filter[subtype]",
+  "filter[seasonYear]",
+];
+
+// Forward listing filters and pagination (page[limit]/page[offset]) onto a base param object.
 export function withPagination(searchParams, base = {}) {
-  const params = { ...base };
+  const params = {};
+  searchParams.forEach((value, key) => {
+    if (LIST_FILTERS.includes(key) && value) params[key] = value;
+  });
+  // The route's own sort and filters win over the caller's.
+  Object.assign(params, base);
   const limit = searchParams.get("page[limit]");
   const offset = searchParams.get("page[offset]");
   if (limit) params["page[limit]"] = limit;
@@ -214,7 +274,7 @@ export function createKitsuRoute({
         throw new Error(errorData?.errors?.[0]?.detail || response.statusText);
       }
 
-      const data = await response.json();
+      const data = slimKitsu(await response.json());
       return createResponse(transform ? transform(data) : data);
     } catch (error) {
       return handleError(error, errorMessage);

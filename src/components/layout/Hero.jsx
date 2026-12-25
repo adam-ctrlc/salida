@@ -3,16 +3,16 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  PlayCircleIcon,
-  Info,
-  ChevronLeft,
-  ChevronRight,
-  Star,
-  Calendar,
-  Clapperboard,
-} from "lucide-react";
+import PlayCircleIcon from "@material-symbols/svg-400/rounded/play_circle.svg";
+import Info from "@material-symbols/svg-400/rounded/info.svg";
+import ChevronLeft from "@material-symbols/svg-400/rounded/chevron_left.svg";
+import ChevronRight from "@material-symbols/svg-400/rounded/chevron_right.svg";
+import Star from "@material-symbols/svg-400/rounded/star-fill.svg";
+import Calendar from "@material-symbols/svg-400/rounded/calendar_today.svg";
+import Clapperboard from "@material-symbols/svg-400/rounded/movie.svg";
 import { Button } from "@/components/ui/button";
+import IconButton from "@/components/ui/IconButton";
+import { getAnimeInfo } from "@/lib/format";
 
 export default function Hero({ featuredAnime }) {
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -27,7 +27,7 @@ export default function Hero({ featuredAnime }) {
 
   if (!featuredAnime || featuredAnime.length === 0) {
     return (
-      <div className="relative h-[60vh] overflow-hidden bg-gray-900 md:h-[80vh]">
+      <div className="relative h-[75vh] min-h-[560px] overflow-hidden bg-gray-900 md:h-[90vh]">
         <div className="absolute inset-0 animate-pulse bg-gray-800" />
       </div>
     );
@@ -42,28 +42,23 @@ export default function Hero({ featuredAnime }) {
     setCurrentSlide((prev) => (prev + 1) % featuredAnime.length);
 
   const attr = anime.attributes;
-  const title = attr.titles?.en || attr.titles?.en_jp || attr.canonicalTitle;
+  const { title, rating, year } = getAnimeInfo(anime);
   const imageUrl =
     attr.coverImage?.large ||
     attr.coverImage?.original ||
     attr.posterImage?.large ||
-    "/placeholder-cover.png";
+    "/placeholder-hero.jpg";
   const synopsis =
     attr.synopsis?.substring(0, 180) + (attr.synopsis?.length > 180 ? "..." : "");
-  const rating = attr.averageRating
-    ? (parseFloat(attr.averageRating) / 10).toFixed(1)
-    : null;
-  const year = attr.startDate ? new Date(attr.startDate).getFullYear() : null;
-
   const meta = [
     rating && { icon: Star, label: rating, accent: true },
-    attr.showType && { icon: Clapperboard, label: attr.showType.toUpperCase() },
+    attr.showType && { icon: Clapperboard, label: attr.showType },
     year && { icon: Calendar, label: String(year) },
     attr.episodeCount && { label: `${attr.episodeCount} Episodes` },
   ].filter(Boolean);
 
   return (
-    <div className="relative h-[60vh] w-full overflow-hidden md:h-[80vh]">
+    <div className="relative h-[75vh] min-h-[560px] w-full overflow-hidden md:h-[90vh]">
       {/* Background image with subtle zoom */}
       <div className="absolute inset-0 transition-transform duration-1000">
         <Image
@@ -74,7 +69,7 @@ export default function Hero({ featuredAnime }) {
           className="animate-subtle-zoom object-cover object-center"
           style={{ opacity: 0.65 }}
           onError={(e) => {
-            e.target.src = "/placeholder-cover.png";
+            e.target.src = "/placeholder-hero.jpg";
           }}
         />
       </div>
@@ -82,17 +77,16 @@ export default function Hero({ featuredAnime }) {
       {/* Gradient overlays for legibility */}
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/30 to-transparent" />
-      <div className="absolute inset-0 bg-purple-900/10 mix-blend-overlay" />
 
-      {/* Texture + vignette */}
-      <div className="bg-dots mask-fade pointer-events-none absolute inset-0 opacity-40" />
+      {/* Vignette */}
       <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_140px_60px_rgba(0,0,0,0.7)]" />
 
       {/* Strong bottom fade-out into the page */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black via-black/85 to-transparent" />
 
       {/* Content */}
-      <div className="container relative z-10 mx-auto flex h-full flex-col justify-end px-6 pb-16 md:px-12 md:pb-24">
+      <div className="relative z-10 h-full md:pl-20">
+        <div className="container mx-auto flex h-full flex-col justify-end px-6 pb-20 md:px-8 md:pb-24">
         <div className="flex max-w-3xl flex-col gap-5">
           {/* Meta badges */}
           {meta.length > 0 && (
@@ -102,7 +96,7 @@ export default function Hero({ featuredAnime }) {
                 return (
                   <span
                     key={i}
-                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold backdrop-blur-md ${
+                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold capitalize backdrop-blur-md ${
                       m.accent
                         ? "border-yellow-400/30 bg-yellow-400/10 text-yellow-300"
                         : "border-white/10 bg-white/5 text-gray-200"
@@ -133,7 +127,7 @@ export default function Hero({ featuredAnime }) {
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <Button
               asChild
-              className="group h-12 gap-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 px-7 text-sm font-bold tracking-wide text-white shadow-lg shadow-purple-900/40 transition-all hover:-translate-y-0.5 hover:from-purple-500 hover:to-pink-500 hover:shadow-xl hover:shadow-purple-800/50 active:translate-y-0 has-[>svg]:px-7 md:h-14 md:px-9 md:text-base md:has-[>svg]:px-9"
+              className="group h-12 gap-2.5 rounded-full bg-violet-600 px-7 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-violet-500 active:translate-y-0 has-[>svg]:px-7 md:h-14 md:px-9 md:text-base md:has-[>svg]:px-9"
             >
               <Link href={`/watch/${anime.id}/1`}>
                 <PlayCircleIcon className="size-5 transition-transform group-hover:scale-110" />
@@ -143,7 +137,7 @@ export default function Hero({ featuredAnime }) {
 
             <Button
               asChild
-              className="h-12 gap-2.5 rounded-xl border border-white/15 bg-white/10 px-7 text-sm font-bold tracking-wide text-white backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/20 active:translate-y-0 has-[>svg]:px-7 md:h-14 md:px-9 md:text-base md:has-[>svg]:px-9"
+              className="h-12 gap-2.5 rounded-full border border-white/15 bg-white/10 px-7 text-sm font-bold text-white backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/20 active:translate-y-0 has-[>svg]:px-7 md:h-14 md:px-9 md:text-base md:has-[>svg]:px-9"
             >
               <Link href={`/detail/${anime.id}`}>
                 <Info className="size-5" />
@@ -152,57 +146,39 @@ export default function Hero({ featuredAnime }) {
             </Button>
           </div>
         </div>
+        </div>
       </div>
 
-      {/* Navigation arrows */}
+      {/* Slide controls: arrows either side of the indicators */}
       {featuredAnime.length > 1 && (
-        <div className="pointer-events-none absolute inset-x-0 top-1/2 z-20 flex -translate-y-1/2 justify-between px-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              goToPrevious();
-            }}
-            className="pointer-events-auto h-12 w-12 rounded-full border border-white/5 bg-black/20 text-white backdrop-blur-md transition-all hover:bg-black/40"
-          >
-            <ChevronLeft className="h-7 w-7" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              goToNext();
-            }}
-            className="pointer-events-auto h-12 w-12 rounded-full border border-white/5 bg-black/20 text-white backdrop-blur-md transition-all hover:bg-black/40"
-          >
-            <ChevronRight className="h-7 w-7" />
-          </Button>
-        </div>
-      )}
-
-      {/* Slide indicators */}
-      {featuredAnime.length > 1 && (
-        <div className="absolute bottom-6 right-8 z-20 flex gap-2 md:bottom-8 md:right-12">
+        <div className="absolute bottom-4 right-4 z-20 flex items-center gap-3 md:bottom-8 md:right-12">
+          <IconButton
+            icon={ChevronLeft}
+            label="Previous Slide"
+            onClick={goToPrevious}
+            className="size-11 rounded-full border border-white/15 bg-black/40 text-white hover:bg-violet-600 hover:text-white dark:hover:bg-violet-600"
+            iconClassName="size-7"
+          />
           {featuredAnime.map((_, index) => (
             <button
               key={index}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setCurrentSlide(index);
-              }}
+              onClick={() => setCurrentSlide(index)}
               className={`h-1.5 cursor-pointer rounded-full transition-all duration-500 ${
                 index === currentSlide
-                  ? "w-12 bg-purple-500"
-                  : "w-4 bg-white/20 hover:bg-white/40"
+                  ? "w-10 bg-violet-500"
+                  : "w-4 bg-white/30 hover:bg-white/50"
               }`}
               aria-label={`Go to slide ${index + 1}`}
+              data-tooltip={`Slide ${index + 1}`}
             />
           ))}
+          <IconButton
+            icon={ChevronRight}
+            label="Next Slide"
+            onClick={goToNext}
+            className="size-11 rounded-full border border-white/15 bg-black/40 text-white hover:bg-violet-600 hover:text-white dark:hover:bg-violet-600"
+            iconClassName="size-7"
+          />
         </div>
       )}
     </div>

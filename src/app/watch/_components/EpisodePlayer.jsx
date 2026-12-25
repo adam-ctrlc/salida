@@ -1,433 +1,236 @@
-'use client';
+"use client";
 
-import { useState, useRef, useEffect } from 'react';
-import {
-  Play,
-  Pause,
-  Volume2,
-  Volume1,
-  VolumeX,
-  Film,
-  Loader2,
-  Maximize,
-  Minimize,
-  RotateCcw,
-  RotateCw,
-  SkipBack,
-  SkipForward,
-  Settings,
-  Captions,
-  Gauge,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
-import { Button } from "@/components/ui/button";
+import { useEffect, useRef, useState } from "react";
+import Play from "@material-symbols/svg-400/rounded/play_arrow-fill.svg";
+import Pause from "@material-symbols/svg-400/rounded/pause-fill.svg";
+import Volume2 from "@material-symbols/svg-400/rounded/volume_up.svg";
+import Volume1 from "@material-symbols/svg-400/rounded/volume_down.svg";
+import VolumeX from "@material-symbols/svg-400/rounded/volume_off.svg";
+import Maximize from "@material-symbols/svg-400/rounded/fullscreen.svg";
+import Minimize from "@material-symbols/svg-400/rounded/fullscreen_exit.svg";
+import RotateCcw from "@material-symbols/svg-400/rounded/replay_10.svg";
+import RotateCw from "@material-symbols/svg-400/rounded/forward_10.svg";
+import SkipBack from "@material-symbols/svg-400/rounded/skip_previous-fill.svg";
+import SkipForward from "@material-symbols/svg-400/rounded/skip_next-fill.svg";
+import Captions from "@material-symbols/svg-400/rounded/closed_caption.svg";
+import Gauge from "@material-symbols/svg-400/rounded/speed.svg";
+import IconButton from "@/components/ui/IconButton";
 import { Slider } from "@/components/ui/slider";
-import { Badge } from "@/components/ui/badge";
+import { useFullscreen } from "@/hooks/useFullscreen";
+import { usePlayback } from "@/hooks/usePlayback";
+import { cn } from "@/lib/utils";
+import { PLAYER_CONTROLS_BOTTOM } from "./player-size";
 
 const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const SUBTITLE_TRACKS = ["Off", "English", "Spanish", "Japanese"];
 
+const nextOption = (options, current) => options[(options.indexOf(current) + 1) % options.length];
+
+const formatTime = (seconds) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
 export default function EpisodePlayer({
   episode,
   anime,
+  // Left out when there is no such episode.
   onNext,
   onPrev,
-  hasNext = false,
-  hasPrev = false,
   autoPlay = false,
   autoNext = false,
   skipIntro = false,
   loop = false,
+  playbackOptions = [],
+  onControlsVisibleChange,
 }) {
-  const INTRO_SECONDS = 85;
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
-  const [volume, setVolume] = useState(1);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [videoError, setVideoError] = useState(false);
-  const [showControls, setShowControls] = useState(true);
-  const [showSettings, setShowSettings] = useState(false);
-  const [settingsView, setSettingsView] = useState("main"); // main | subtitles | speed
-  const [playbackRate, setPlaybackRate] = useState(1);
-  const [subtitle, setSubtitle] = useState("Off");
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const videoRef = useRef(null);
   const containerRef = useRef(null);
   const controlsTimeoutRef = useRef(null);
+  const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [subtitle, setSubtitle] = useState("Off");
+  const [showControls, setShowControls] = useState(true);
+  const [isFullscreen, toggleFullscreen] = useFullscreen(containerRef);
 
-  const placeholderThumbnail =
-    episode.attributes.thumbnail?.original ||
-    anime.attributes.posterImage?.large ||
-    anime.attributes.posterImage?.original;
+  const { number, canonicalTitle, thumbnail, length } = episode.attributes;
+  const { posterImage } = anime.attributes;
+  const duration = (length || 24) * 60;
+  const { isPlaying, togglePlay, currentTime, seekTo, seekBy, speed, setSpeed } = usePlayback({
+    episodeId: episode.id,
+    duration,
+    autoPlay,
+    skipIntro,
+    loop,
+    onEnded: autoNext ? onNext : undefined,
+  });
 
-  const episodeTitle =
-    episode.attributes.canonicalTitle || `Episode ${episode.attributes.number}`;
+  const silent = isMuted || volume === 0;
+  const VolumeIcon = silent ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
 
-  // No real stream is available (Kitsu doesn't expose video URLs), so the player
-  // simulates playback: the timeline advances while "playing" and freezes on pause.
-  const simulatedDuration = (episode.attributes.length || 24) * 60;
-
-  // Reset whenever the episode changes (autostart if Autoplay is on, skip the
-  // intro if Skip intro is on).
-  useEffect(() => {
-    setCurrentTime(skipIntro ? Math.min(INTRO_SECONDS, simulatedDuration) : 0);
-    setIsPlaying(autoPlay);
-    setDuration(simulatedDuration);
-    // autoPlay/skipIntro intentionally excluded: toggling them shouldn't restart.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [episode.id, simulatedDuration]);
-
-  // Advance the playhead while playing (scaled by playback speed).
-  useEffect(() => {
-    if (!isPlaying) return undefined;
-    const TICK_MS = 250;
-    const id = setInterval(() => {
-      setCurrentTime((t) =>
-        Math.min(duration, t + (TICK_MS / 1000) * playbackRate)
-      );
-    }, TICK_MS);
-    return () => clearInterval(id);
-  }, [isPlaying, playbackRate, duration]);
-
-  // On reaching the end: loop, advance to the next episode, or just stop.
-  useEffect(() => {
-    if (isPlaying && duration > 0 && currentTime >= duration) {
-      if (loop) {
-        setCurrentTime(0); // replay, keep playing
-      } else {
-        setIsPlaying(false);
-        if (autoNext && hasNext) onNext?.();
-      }
-    }
-  }, [currentTime, duration, isPlaying, loop, autoNext, hasNext, onNext]);
-
-  // Track fullscreen changes (incl. when the user presses Esc).
-  useEffect(() => {
-    const handleFullscreenChange = () =>
-      setIsFullscreen(document.fullscreenElement === containerRef.current);
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () =>
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, []);
-
-  const togglePlay = () => {
-    if (videoError) return;
-    // Restart from the beginning if the episode has "ended".
-    if (!isPlaying && currentTime >= duration) setCurrentTime(0);
-    setIsPlaying((p) => !p);
+  const changeVolume = (value) => {
+    videoRef.current.volume = value;
+    videoRef.current.muted = value === 0;
+    setVolume(value);
+    setIsMuted(value === 0);
   };
 
-  const seekBy = (delta) =>
-    setCurrentTime((t) => Math.min(duration, Math.max(0, t + delta)));
-
   const toggleMute = () => {
-    if (videoError) return;
-    const video = videoRef.current;
-    if (!video) return;
-    if (isMuted || volume === 0) {
-      const restore = volume === 0 ? 1 : volume;
-      video.muted = false;
-      video.volume = restore;
-      setVolume(restore);
-      setIsMuted(false);
+    if (silent) {
+      changeVolume(volume || 1);
     } else {
-      video.muted = true;
+      videoRef.current.muted = true;
       setIsMuted(true);
     }
   };
 
-  const handleVolumeChange = (value) => {
-    const v = value[0] / 100;
-    const video = videoRef.current;
-    if (video) {
-      video.volume = v;
-      video.muted = v === 0;
-    }
-    setVolume(v);
-    setIsMuted(v === 0);
-  };
-
-  const changeSpeed = (rate) => {
-    if (videoRef.current) videoRef.current.playbackRate = rate;
-    setPlaybackRate(rate);
-  };
-
-  const selectSubtitle = (label) => {
-    const video = videoRef.current;
-    if (video?.textTracks?.length) {
-      for (const track of video.textTracks) {
-        track.mode =
-          label !== "Off" && track.label === label ? "showing" : "hidden";
-      }
-    }
-    setSubtitle(label);
-  };
-
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.();
-    } else {
-      containerRef.current?.requestFullscreen?.();
-    }
-  };
-
-  const openSettings = () => {
-    setSettingsView("main");
-    setShowSettings((s) => !s);
-  };
-
-  const handleSliderChange = (value) => {
-    setCurrentTime(value[0]);
-  };
-
-  const formatTime = (timeInSeconds) => {
-    if (isNaN(timeInSeconds)) return '0:00';
-    const minutes = Math.floor(timeInSeconds / 60);
-    const seconds = Math.floor(timeInSeconds % 60);
-    return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
-  };
-
+  // Moving the mouse shows the controls; they leave after 3 seconds of stillness.
   const handleMouseMove = () => {
     setShowControls(true);
-    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
-    controlsTimeoutRef.current = setTimeout(() => {
-      if (isPlaying && !showSettings) setShowControls(false);
-    }, 3000);
+    clearTimeout(controlsTimeoutRef.current);
+    controlsTimeoutRef.current = setTimeout(() => setShowControls(false), 3000);
   };
+  useEffect(() => () => clearTimeout(controlsTimeoutRef.current), []);
 
-  const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
-  const controlsVisible = showControls || showSettings;
-  const rowClass =
-    "flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-gray-200 transition-colors hover:bg-white/5";
+  // The episode row on the page fades together with the controls.
+  const controlsVisible = showControls || !isPlaying;
+  useEffect(() => {
+    onControlsVisibleChange?.(controlsVisible);
+  }, [controlsVisible, onControlsVisibleChange]);
+
+  const smallButton = "size-8 md:size-10";
+  const smallIcon = "size-5 md:size-6";
   const optionClass =
-    "flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors hover:bg-white/5";
+    "flex h-8 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-2 text-xs font-bold text-white/80 transition-colors hover:bg-white/10 hover:text-white md:h-10 md:px-3 md:text-sm";
 
   return (
     <div
       ref={containerRef}
-      className='group relative bg-black rounded-2xl overflow-hidden aspect-video shadow-2xl ring-1 ring-white/10'
+      className='group relative h-full w-full overflow-hidden bg-black'
       onMouseMove={handleMouseMove}
-      onMouseLeave={() => isPlaying && !showSettings && setShowControls(false)}
+      onMouseLeave={() => setShowControls(false)}
     >
-      {/* Video Element */}
-      {!videoError && (
+      {/* Video Element. Phones stop it partway behind the episode row to avoid a tall crop */}
+      <div className={cn("absolute inset-x-0 top-0", isFullscreen ? "bottom-0" : "bottom-36 md:bottom-0")}>
         <video
           ref={videoRef}
-          className='w-full h-full object-contain cursor-pointer'
-          poster={placeholderThumbnail}
+          className={`h-full w-full cursor-pointer ${isFullscreen ? 'object-contain' : 'object-cover'}`}
+          poster={thumbnail?.original || posterImage?.large || posterImage?.original}
           onClick={togglePlay}
         >
           Your browser does not support the video tag.
         </video>
-      )}
-
-      {/* Error State */}
-      {videoError && (
-        <div className='absolute inset-0 flex flex-col items-center justify-center bg-[#0a0a0a] p-8 text-center'>
-          {placeholderThumbnail && (
+        {!isFullscreen && (
+          <>
+            {/* Always melts the bottom edge into the page */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black to-transparent" />
+            {/* Darker backing for the controls and episode row; leaves with them */}
             <div
-              className='absolute inset-0 bg-center bg-cover opacity-10 blur-sm'
-              style={{ backgroundImage: `url(${placeholderThumbnail})` }}
+              className={cn(
+                "pointer-events-none absolute inset-x-0 bottom-0 h-[85%] bg-gradient-to-t from-black via-black/70 via-60% to-transparent transition-opacity duration-500 md:h-[34rem]",
+                controlsVisible ? "opacity-100" : "opacity-0"
+              )}
             />
-          )}
-          <div className="relative z-10 flex flex-col gap-4">
-            <Film className='h-16 w-16 text-gray-700 mx-auto' />
-            <h3 className='text-2xl font-black text-white tracking-tight'>Video Not Available</h3>
-            <p className='text-gray-500 max-w-sm mx-auto text-sm leading-relaxed'>
-              This is a demonstration. Content for <span className="text-purple-400 font-bold">{episodeTitle}</span> is currently unavailable in this preview.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Loading State */}
-      {loading && !videoError && (
-        <div className='absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm'>
-          <Loader2 className='h-12 w-12 text-purple-500 animate-spin' />
-        </div>
-      )}
-
-      {/* Top Bar Info */}
-      <div className={`absolute top-0 left-0 right-0 p-4 md:p-6 bg-gradient-to-b from-black/80 to-transparent transition-opacity duration-300 ${controlsVisible ? 'opacity-100' : 'opacity-0'}`}>
-        <div className="flex items-center gap-3 md:gap-4">
-          <Badge className="bg-purple-600 text-white border-none font-black px-2 md:px-3 py-0.5 md:py-1 text-[10px] md:text-xs">
-            EP {episode.attributes.number}
-          </Badge>
-          <h4 className="text-white text-sm md:text-base font-bold truncate drop-shadow-md">{episodeTitle}</h4>
-        </div>
+          </>
+        )}
       </div>
 
+      {/* Darkens the top edge so the transparent header stays readable */}
+      {!isFullscreen && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 to-transparent" />
+      )}
+
       {/* Controls */}
-      {!videoError && (
-        <div className={`absolute bottom-0 left-0 right-0 p-3 md:p-6 bg-gradient-to-t from-black/90 via-black/40 to-transparent transition-opacity duration-300 ${controlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
-          <div className="flex flex-col gap-2 md:gap-4">
-            {/* Seek Bar */}
-            <div className="px-1 md:px-2">
-              <Slider
-                value={[currentTime]}
-                max={duration || 100}
-                step={0.1}
-                onValueChange={handleSliderChange}
-                className="cursor-pointer"
-              />
+      <div className={`absolute left-0 right-0 pb-3 pt-10 ${isFullscreen ? 'bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent md:pb-6' : `${PLAYER_CONTROLS_BOTTOM} md:pl-20`} transition-opacity duration-300 ${controlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+        <div className={`flex flex-col gap-2 px-4 md:gap-4 md:px-6 ${isFullscreen ? "" : "container mx-auto"}`}>
+          {/* Seek Bar */}
+          <div className="px-1 md:px-2">
+            <Slider
+              value={[currentTime]}
+              max={duration}
+              step={0.1}
+              onValueChange={([time]) => seekTo(time)}
+              className="cursor-pointer"
+            />
+          </div>
+
+          <div data-tooltip-gap="30" className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1 md:gap-2">
+              <IconButton icon={SkipBack} label="Previous Episode" onClick={onPrev} disabled={!onPrev} className={smallButton} iconClassName={smallIcon} />
+              <IconButton icon={RotateCcw} label="Back 10 Seconds" onClick={() => seekBy(-10)} className="hidden lg:inline-flex" />
+              <IconButton icon={isPlaying ? Pause : Play} label={isPlaying ? "Pause" : "Play"} onClick={togglePlay} className="size-9 text-white md:size-10" iconClassName="size-6 md:size-7" />
+              <IconButton icon={RotateCw} label="Forward 10 Seconds" onClick={() => seekBy(10)} className="hidden lg:inline-flex" />
+              <IconButton icon={SkipForward} label="Next Episode" onClick={onNext} disabled={!onNext} className={smallButton} iconClassName={smallIcon} />
+
+              {/* Volume. The slider expands on hover */}
+              <div className="group/vol ml-1 hidden items-center sm:flex">
+                <IconButton icon={VolumeIcon} label={silent ? "Unmute" : "Mute"} onClick={toggleMute} />
+                <div className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/vol:w-24 group-hover/vol:opacity-100 group-focus-within/vol:w-24 group-focus-within/vol:opacity-100">
+                  <Slider
+                    value={[silent ? 0 : volume * 100]}
+                    max={100}
+                    step={1}
+                    onValueChange={([value]) => changeVolume(value / 100)}
+                    className="w-20 cursor-pointer"
+                    aria-label="Volume"
+                  />
+                </div>
+              </div>
+
+              <div className="text-white/90 text-[10px] md:text-sm font-black tracking-tighter ml-1 md:ml-2">
+                <span className="text-violet-300">{formatTime(currentTime)}</span>
+                <span className="mx-1 opacity-40">/</span>
+                <span className="opacity-80">{formatTime(duration)}</span>
+              </div>
+              <span className="ml-2 whitespace-nowrap text-xs font-bold text-white md:ml-3 md:text-sm">
+                Episode {number}
+              </span>
+              {canonicalTitle && (
+                <span className="hidden min-w-0 truncate text-sm font-medium text-white/80 xl:block">
+                  {canonicalTitle}
+                </span>
+              )}
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1 md:gap-2">
-                {/* Previous episode */}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={onPrev}
-                  disabled={!hasPrev}
-                  title="Previous episode"
-                  className="text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-8 w-8 md:h-10 md:w-10 disabled:opacity-30 disabled:pointer-events-none"
-                >
-                  <SkipBack className="h-4 w-4 md:h-5 md:w-5 fill-current" />
-                </Button>
-
-                <Button variant="ghost" size="icon" onClick={() => seekBy(-10)} title="Rewind 10s" className="hidden sm:inline-flex text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-8 w-8 md:h-10 md:w-10">
-                  <RotateCcw className="h-4 w-4 md:h-5 md:w-5" />
-                </Button>
-
-                <Button variant="ghost" size="icon" onClick={togglePlay} title="Play/Pause" className="text-white hover:bg-white/10 rounded-xl h-9 w-9 md:h-10 md:w-10">
-                  {isPlaying ? <Pause className="h-5 w-5 md:h-6 md:w-6 fill-white" /> : <Play className="h-5 w-5 md:h-6 md:w-6 fill-white" />}
-                </Button>
-
-                <Button variant="ghost" size="icon" onClick={() => seekBy(10)} title="Forward 10s" className="hidden sm:inline-flex text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-8 w-8 md:h-10 md:w-10">
-                  <RotateCw className="h-4 w-4 md:h-5 md:w-5" />
-                </Button>
-
-                {/* Next episode */}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={onNext}
-                  disabled={!hasNext}
-                  title="Next episode"
-                  className="text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-8 w-8 md:h-10 md:w-10 disabled:opacity-30 disabled:pointer-events-none"
-                >
-                  <SkipForward className="h-4 w-4 md:h-5 md:w-5 fill-current" />
-                </Button>
-
-                {/* Volume — slider expands on hover */}
-                <div className="group/vol hidden sm:flex items-center ml-1">
-                  <Button variant="ghost" size="icon" onClick={toggleMute} title="Mute" className="text-white hover:bg-white/10 rounded-xl h-10 w-10">
-                    <VolumeIcon className="h-6 w-6" />
-                  </Button>
-                  <div className="w-0 overflow-hidden opacity-0 transition-all duration-300 group-hover/vol:w-24 group-hover/vol:opacity-100 group-focus-within/vol:w-24 group-focus-within/vol:opacity-100">
-                    <Slider
-                      value={[isMuted ? 0 : volume * 100]}
-                      max={100}
-                      step={1}
-                      onValueChange={handleVolumeChange}
-                      className="w-20 cursor-pointer"
-                      aria-label="Volume"
-                    />
-                  </div>
-                </div>
-
-                <div className="text-white/90 text-[10px] md:text-sm font-black tracking-tighter ml-1 md:ml-2">
-                  <span className="text-purple-400">{formatTime(currentTime)}</span>
-                  <span className="mx-1 opacity-40">/</span>
-                  <span className="opacity-60">{formatTime(duration)}</span>
-                </div>
+            <div className="flex shrink-0 items-center gap-1 md:gap-2">
+              {/* Smaller screens show these as switches below the player */}
+              <div className="hidden items-center gap-1 lg:flex">
+                {playbackOptions.map(({ key, label, icon, checked, onChange }) => (
+                  <IconButton
+                    key={key}
+                    icon={icon}
+                    label={label}
+                    tooltip={`${label}: ${checked ? "On" : "Off"}`}
+                    active={checked}
+                    onClick={() => onChange(!checked)}
+                  />
+                ))}
               </div>
+              {/* Each click moves to the next option, so no menu is needed */}
+              <button
+                type="button"
+                onClick={() => setSubtitle(nextOption(SUBTITLE_TRACKS, subtitle))}
+                data-tooltip="Change Subtitles"
+                aria-label={`Subtitles: ${subtitle}`}
+                className={optionClass}
+              >
+                <Captions className="size-5 md:size-6" />
+                <span className="hidden xl:inline">{subtitle === "Off" ? "Subtitles Off" : subtitle}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSpeed(nextOption(PLAYBACK_SPEEDS, speed))}
+                data-tooltip="Change Speed"
+                aria-label={`Playback speed: ${speed}x`}
+                className={optionClass}
+              >
+                <Gauge className="hidden size-6 lg:block" />
+                {speed}x
+              </button>
 
-              <div className="flex items-center gap-1 md:gap-2">
-                {/* Settings menu (click to open) */}
-                <div className="relative">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={openSettings}
-                    title="Settings"
-                    className={`text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-8 w-8 md:h-10 md:w-10 ${showSettings ? 'bg-white/10 text-white' : ''}`}
-                  >
-                    <Settings className={`h-4 w-4 md:h-5 md:w-5 transition-transform duration-300 ${showSettings ? 'rotate-90' : ''}`} />
-                  </Button>
-
-                  {showSettings && (
-                    <>
-                      <div className="fixed inset-0 z-10" onClick={() => setShowSettings(false)} />
-                      <div className="absolute bottom-full right-0 z-20 mb-3 w-60 overflow-hidden rounded-xl border border-white/10 bg-[#121212]/95 p-1.5 shadow-2xl backdrop-blur-xl">
-                        {settingsView === "main" && (
-                          <>
-                            <button onClick={() => setSettingsView("subtitles")} className={rowClass}>
-                              <span className="flex items-center gap-2.5">
-                                <Captions className="h-4 w-4 text-purple-400" />
-                                Subtitles
-                              </span>
-                              <span className="flex items-center gap-1 text-xs text-gray-400">
-                                {subtitle}
-                                <ChevronRight className="h-4 w-4" />
-                              </span>
-                            </button>
-                            <button onClick={() => setSettingsView("speed")} className={rowClass}>
-                              <span className="flex items-center gap-2.5">
-                                <Gauge className="h-4 w-4 text-purple-400" />
-                                Playback Speed
-                              </span>
-                              <span className="flex items-center gap-1 text-xs text-gray-400">
-                                {playbackRate === 1 ? "Normal" : `${playbackRate}x`}
-                                <ChevronRight className="h-4 w-4" />
-                              </span>
-                            </button>
-                          </>
-                        )}
-
-                        {settingsView === "subtitles" && (
-                          <>
-                            <button onClick={() => setSettingsView("main")} className="mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-black uppercase tracking-wider text-gray-400 transition-colors hover:bg-white/5">
-                              <ChevronLeft className="h-4 w-4" />
-                              Subtitles
-                            </button>
-                            <div className="mb-1 h-px bg-white/5" />
-                            {SUBTITLE_TRACKS.map((track) => (
-                              <button key={track} onClick={() => selectSubtitle(track)} className={optionClass}>
-                                <span className={subtitle === track ? "font-bold text-purple-400" : "text-gray-200"}>
-                                  {track}
-                                </span>
-                                {subtitle === track && <Check className="h-4 w-4 text-purple-400" />}
-                              </button>
-                            ))}
-                          </>
-                        )}
-
-                        {settingsView === "speed" && (
-                          <>
-                            <button onClick={() => setSettingsView("main")} className="mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-black uppercase tracking-wider text-gray-400 transition-colors hover:bg-white/5">
-                              <ChevronLeft className="h-4 w-4" />
-                              Playback Speed
-                            </button>
-                            <div className="mb-1 h-px bg-white/5" />
-                            {PLAYBACK_SPEEDS.map((s) => (
-                              <button key={s} onClick={() => changeSpeed(s)} className={optionClass}>
-                                <span className={playbackRate === s ? "font-bold text-purple-400" : "text-gray-200"}>
-                                  {s === 1 ? "Normal" : `${s}x`}
-                                </span>
-                                {playbackRate === s && <Check className="h-4 w-4 text-purple-400" />}
-                              </button>
-                            ))}
-                          </>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                <Button variant="ghost" size="icon" onClick={toggleFullscreen} title={isFullscreen ? "Exit fullscreen" : "Fullscreen"} className="text-white/70 hover:text-white hover:bg-white/10 rounded-xl h-8 w-8 md:h-10 md:w-10">
-                  {isFullscreen ? <Minimize className="h-4 w-4 md:h-5 md:w-5" /> : <Maximize className="h-4 w-4 md:h-5 md:w-5" />}
-                </Button>
-              </div>
+              <IconButton icon={isFullscreen ? Minimize : Maximize} label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"} onClick={toggleFullscreen} className={smallButton} iconClassName={smallIcon} />
             </div>
           </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }

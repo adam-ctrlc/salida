@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Generic data-fetching hook. Keeps all fetch/loading/error wiring in one place
@@ -12,13 +12,18 @@ import { useCallback, useEffect, useState } from "react";
  * @param {Object}   [opts]
  * @param {boolean}  [opts.enabled=true]   Skip fetching when false.
  * @param {*}        [opts.initialData=null]
+ * @param {*}        [opts.preloaded]      Data the server already fetched for the first
+ *                                         deps; the first request is then skipped.
  * @returns {{ data: *, loading: boolean, error: string|null, refetch: Function }}
  */
-export function useApi(fetchFn, deps = [], { enabled = true, initialData = null } = {}) {
-  const [data, setData] = useState(initialData);
-  const [loading, setLoading] = useState(enabled);
+export function useApi(fetchFn, deps = [], { enabled = true, initialData = null, preloaded } = {}) {
+  const [data, setData] = useState(preloaded ?? initialData);
+  const [loading, setLoading] = useState(enabled && preloaded == null);
   const [error, setError] = useState(null);
   const [reloadCount, setReloadCount] = useState(0);
+
+  const depsKey = JSON.stringify(deps);
+  const preloadedFor = useRef(preloaded == null ? null : depsKey);
 
   const refetch = useCallback(() => setReloadCount((c) => c + 1), []);
 
@@ -27,6 +32,9 @@ export function useApi(fetchFn, deps = [], { enabled = true, initialData = null 
       setLoading(false);
       return;
     }
+
+    if (reloadCount === 0 && preloadedFor.current === depsKey) return;
+    preloadedFor.current = null;
 
     let active = true;
     setLoading(true);

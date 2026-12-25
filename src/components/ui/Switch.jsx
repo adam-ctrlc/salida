@@ -12,8 +12,8 @@ export default function Switch({ checked, onCheckedChange, id, className }) {
       id={id}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50",
-        checked ? "bg-purple-600" : "bg-white/15",
+        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-violet-500/50",
+        checked ? "bg-violet-600" : "bg-white/15",
         className
       )}
     >

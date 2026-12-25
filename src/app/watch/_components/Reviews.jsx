@@ -2,18 +2,28 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Star, MessageSquare, ThumbsUp, User } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import Star from "@material-symbols/svg-400/rounded/star-fill.svg";
+import ThumbsUp from "@material-symbols/svg-400/rounded/thumb_up.svg";
+import User from "@material-symbols/svg-400/rounded/person.svg";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { useApi } from "@/hooks/useApi";
 import { getReviews } from "@/lib/anime-service";
+import { formatDate } from "@/lib/format";
+import { Skeleton } from "@/components/ui/skeleton";
 
-function ReviewCard({ review }) {
+// Drops HTML tags and rejoins lines that were hard-wrapped mid-sentence.
+const stripMarkup = (content) =>
+  (content || "")
+    .replace(/<[^>]*>?/gm, "")
+    .replace(/([^\n])\n(?!\n)/g, "$1 ")
+    .trim();
+
+function ReviewComment({ review }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const user = review.user?.attributes;
   const attr = review.attributes;
 
-  const rawContent = attr.content.replace(/<[^>]*>?/gm, "");
+  const rawContent = stripMarkup(attr.content);
   const isLong = rawContent.length > 300;
   const displayedText = isExpanded ? rawContent : rawContent.slice(0, 300);
 
@@ -27,7 +37,7 @@ function ReviewCard({ review }) {
       if (part.startsWith("**") && part.endsWith("**")) {
         // Remove the asterisks and wrap in strong tag
         return (
-          <strong key={i} className="font-black text-white decoration-purple-500/30">
+          <strong key={i} className="font-black text-white decoration-violet-500/30">
             {part.slice(2, -2)}
           </strong>
         );
@@ -48,75 +58,57 @@ function ReviewCard({ review }) {
   };
 
   return (
-    <div className="group bg-[#121212]/40 backdrop-blur-md border border-white/5 rounded-3xl p-6 flex flex-col gap-4 shadow-xl hover:border-white/10 transition-colors h-fit">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="relative w-10 h-10 rounded-full overflow-hidden bg-gray-800 border border-white/10">
-            {user?.avatar?.tiny ? (
-              <Image
-                src={user.avatar.tiny}
-                alt={user.name || "User"}
-                fill
-                className="object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <User className="w-5 h-5 text-gray-500" />
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-bold text-white group-hover:text-purple-400 transition-colors">
-              {user?.name || "Anonymous User"}
-            </span>
-            <span className="text-[10px] text-gray-500">
-              {new Date(attr.createdAt).toLocaleDateString()}
-            </span>
-          </div>
-        </div>
-        <div className="flex items-center gap-1 bg-yellow-400/10 px-2 py-1 rounded-lg border border-yellow-400/20">
-          <Star className="w-3 h-3 text-yellow-400 fill-yellow-400" />
-          <span className="text-xs font-black text-yellow-500">
-            {attr.rating || "?"}
+    <li className="flex gap-3 sm:gap-4">
+      <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-white/10">
+        {user?.avatar?.tiny ? (
+          <Image src={user.avatar.tiny} alt="" fill sizes="40px" className="object-cover" />
+        ) : (
+          <User className="absolute inset-0 m-auto size-5 text-gray-500" />
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 text-xs text-gray-500">
+          <span className="text-sm font-bold text-white">{user?.name || "Anonymous User"}</span>
+          <span>
+            {formatDate(attr.createdAt)}
           </span>
+          {attr.rating && (
+            <span className="flex items-center gap-1 font-bold text-gray-200">
+              <Star className="size-3.5 text-yellow-400" />
+              {attr.rating / 2}
+            </span>
+          )}
+          {attr.spoiler && <span className="font-bold text-red-400">Spoiler</span>}
         </div>
-      </div>
 
-      <div className="relative flex flex-col gap-3">
-        <div className={`text-gray-300 text-sm leading-relaxed ${isExpanded ? "whitespace-pre-line" : ""}`}>
+        <div className="mt-1.5 break-words text-sm leading-relaxed text-gray-300">
           {formatContent(displayedText)}
-          {!isExpanded && isLong && <span className="text-purple-400">...</span>}
+          {!isExpanded && isLong && "..."}
         </div>
-        {isLong && (
-          <button
-            onClick={() => setIsExpanded(!isExpanded)}
-            className="text-purple-400 hover:text-purple-300 text-xs font-black uppercase tracking-widest w-fit mt-2 py-1 px-3 bg-purple-500/5 rounded-lg border border-purple-500/10 transition-all hover:bg-purple-500/10"
-          >
-            {isExpanded ? "Show Less" : "Read Full Review"}
-          </button>
-        )}
-      </div>
 
-      <div className="flex items-center gap-4 pt-4 border-t border-white/5">
-        <div className="flex items-center gap-1.5 text-gray-500 bg-white/5 px-2 py-1 rounded-lg">
-          <ThumbsUp className="w-3.5 h-3.5" />
-          <span className="text-xs font-bold">{attr.likesCount}</span>
+        <div className="mt-2 flex items-center gap-4 text-xs font-bold text-gray-500">
+          <span className="flex items-center gap-1.5">
+            <ThumbsUp className="size-4" />
+            {attr.likesCount}
+          </span>
+          {isLong && (
+            <button
+              type="button"
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="cursor-pointer py-1 text-violet-300 transition-colors hover:text-white"
+            >
+              {isExpanded ? "Show Less" : "Read More"}
+            </button>
+          )}
         </div>
-        {attr.spoiler && (
-          <Badge
-            variant="destructive"
-            className="text-[10px] uppercase font-black px-1.5 py-0"
-          >
-            Spoiler
-          </Badge>
-        )}
       </div>
-    </div>
+    </li>
   );
 }
 
-export default function Reviews({ animeId }) {
-  const { data: reviews, loading } = useApi(
+export default function Reviews({ animeId, hideWhenEmpty = false }) {
+  const { data, loading } = useApi(
     () => getReviews(animeId, 6),
     [animeId],
     { enabled: !!animeId, initialData: [] }
@@ -125,42 +117,37 @@ export default function Reviews({ animeId }) {
   if (loading) {
     return (
       <div className="flex flex-col gap-6">
-        <div className="h-8 w-48 bg-gray-800/50 rounded-lg animate-pulse" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Skeleton className="h-8 w-48 rounded-full" />
+        <div className="flex flex-col gap-8">
           {[...Array(2)].map((_, i) => (
-            <div
-              key={i}
-              className="h-48 bg-gray-800/50 rounded-3xl animate-pulse border border-white/5"
-            />
+            <Skeleton key={i} className="h-20 rounded-2xl" />
           ))}
         </div>
       </div>
     );
   }
 
+  const reviews = data.filter((review) => stripMarkup(review.attributes?.content));
+
   if (reviews.length === 0) {
+    if (hideWhenEmpty) return null;
     return (
       <div className="flex flex-col gap-6">
-        <SectionHeading icon={MessageSquare} title="Community Reviews" className="mb-0" />
-        <div className="bg-[#121212]/40 backdrop-blur-md border border-white/5 rounded-3xl p-12 text-center shadow-xl">
-          <MessageSquare className="w-12 h-12 text-gray-700 mx-auto mb-4 opacity-50" />
-          <p className="text-gray-400 font-medium">
-            There are no community reviews for this anime yet.
-          </p>
-        </div>
+        <SectionHeading title="Community Reviews" className="mb-0" />
+        <p className="text-sm text-gray-400">There are no community reviews for this anime yet.</p>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <SectionHeading icon={MessageSquare} title="Community Reviews" className="mb-0" />
+      <SectionHeading title="Community Reviews" className="mb-0" />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <ul className="flex flex-col gap-8">
         {reviews.map((review) => (
-          <ReviewCard key={review.id} review={review} />
+          <ReviewComment key={review.id} review={review} />
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
