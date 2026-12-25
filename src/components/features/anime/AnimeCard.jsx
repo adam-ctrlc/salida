@@ -1,9 +1,6 @@
-"use client";
-
-import Image from "next/image";
-import Link from "next/link";
-import { useState } from "react";
 import StarIcon from "@material-symbols/svg-400/rounded/star-fill.svg";
+import HoverLink from "@/components/ui/HoverLink";
+import ArtImage from "@/components/ui/ArtImage";
 import { getAnimeInfo } from "@/lib/format";
 
 /**
@@ -12,8 +9,6 @@ import { getAnimeInfo } from "@/lib/format";
  * @param {ReactNode} [props.action]  Button beside the title.
  */
 export default function AnimeCard({ anime, href = `/detail/${anime?.id}`, meta, action }) {
-  const [imgError, setImgError] = useState(false);
-
   if (!anime || !anime.attributes) {
     return null;
   }
@@ -23,27 +18,18 @@ export default function AnimeCard({ anime, href = `/detail/${anime?.id}`, meta, 
 
   return (
     <div className="group relative flex flex-col gap-2">
-      <Link
+      <HoverLink
         href={href}
         className="relative block w-full aspect-[2/3] overflow-hidden rounded-2xl bg-gray-900 ring-1 ring-white/10 transition-all duration-300 outline-none group-hover:ring-2 group-hover:ring-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500"
       >
-        {!imgError && poster ? (
-          <Image
-            src={poster}
-            alt={title}
-            fill
-            priority={anime.priority}
-            sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1280px) 20vw, 14vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
-            onError={() => {
-              setImgError(true);
-            }}
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-dots text-[10px] text-gray-600">
-            No image
-          </div>
-        )}
+        <ArtImage
+          src={poster}
+          alt={title}
+          seed={title}
+          priority={anime.priority}
+          sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1280px) 20vw, 14vw"
+          className="object-cover transition-transform duration-500 group-hover:scale-105"
+        />
 
         {/* Details revealed on hover or keyboard focus */}
         <div className="absolute inset-0 flex flex-col justify-end gap-2 bg-black/80 p-3 opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100">
@@ -55,18 +41,18 @@ export default function AnimeCard({ anime, href = `/detail/${anime?.id}`, meta, 
             View Details
           </span>
         </div>
-      </Link>
+      </HoverLink>
 
       <div className="flex items-start gap-1 px-0.5">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <Link href={href}>
+          <HoverLink href={href}>
             <h3
               className="line-clamp-1 text-sm font-semibold text-white transition-colors group-hover:text-violet-300 md:text-[13px]"
               title={title}
             >
               {title}
             </h3>
-          </Link>
+          </HoverLink>
           <div className="flex items-center gap-1.5 text-xs font-medium text-gray-400 md:text-[11px]">
             {meta ?? (
               <>

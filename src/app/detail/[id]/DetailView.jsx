@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Image from "next/image";
-import Link from "next/link";
 import PlayCircleIcon from "@material-symbols/svg-400/rounded/play_circle.svg";
 import TrailerIcon from "@material-symbols/svg-400/rounded/smart_display.svg";
 import StarIcon from "@material-symbols/svg-400/rounded/star-fill.svg";
+import HoverLink from "@/components/ui/HoverLink";
+import ArtImage from "@/components/ui/ArtImage";
 import { Button } from "@/components/ui/button";
 import SectionHeading from "@/components/ui/SectionHeading";
 import ErrorDisplay from "@/components/status/ErrorDisplay";
@@ -83,14 +83,14 @@ export default function DetailView({ initialAnime, initialCategories }) {
     <div className="min-h-screen px-2 pb-10 md:px-4">
       {/* Full-bleed: anchored to the page wrapper so it runs behind the header and sidebar */}
       <div className="absolute inset-x-0 top-0 h-[420px] overflow-hidden md:h-[560px]">
-        {cover && <Image src={cover} alt="" fill priority sizes="100vw" className="object-cover opacity-70" />}
+        <ArtImage src={cover} kind="none" seed={title} priority sizes="100vw" className="object-cover opacity-70" />
         {/* Fades the art into the page so the title stays readable */}
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
       </div>
 
       <div className="relative grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-5 gap-y-6 pt-36 md:gap-x-10 md:pt-52">
         <div className="relative aspect-[2/3] w-28 overflow-hidden rounded-2xl bg-gray-900 sm:w-40 md:row-span-2 md:w-60">
-          {poster && <Image src={poster} alt={title} fill priority sizes="(max-width: 768px) 160px, 240px" className="object-cover" />}
+          <ArtImage src={poster} alt={title} seed={title} priority sizes="(max-width: 768px) 160px, 240px" className="object-cover" />
         </div>
 
         <div className="flex flex-col gap-3 md:self-end">
@@ -120,10 +120,10 @@ export default function DetailView({ initialAnime, initialCategories }) {
             asChild
             className="group h-12 min-w-0 flex-1 gap-2 rounded-full bg-violet-600 px-4 text-sm font-bold text-white transition-colors hover:bg-violet-500 has-[>svg]:px-4 sm:flex-none sm:gap-2.5 sm:px-8 sm:text-base sm:has-[>svg]:px-8 md:h-14"
           >
-            <Link href={`/watch/${anime.id}/${progress?.episode ?? 1}`}>
+            <HoverLink href={`/watch/${anime.id}/${progress?.episode ?? 1}`}>
               <PlayCircleIcon className="size-5" />
               {progress ? `Continue Episode ${progress.episode}` : "Watch Now"}
-            </Link>
+            </HoverLink>
           </Button>
           {/* Holds its place while the trailer is being looked up */}
           {(extras.trailerId || (extras.loading && attr.youtubeVideoId)) && (

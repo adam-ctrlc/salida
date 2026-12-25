@@ -7,6 +7,10 @@ import { pageMetadata } from "@/lib/metadata";
 import { isValidSeason, seasonPath, seasonTitle } from "@/lib/seasons";
 import SeasonPicker from "./SeasonPicker";
 
+// Built on the first visit, then served ready-made and refreshed every hour.
+export const revalidate = 3600;
+export const generateStaticParams = () => [];
+
 const textFor = (season) => ({
   title: `${seasonTitle(season)} Anime`,
   description: "New anime from this season, most popular first.",

@@ -1,5 +1,4 @@
-import Image from "next/image";
-import PersonOffIcon from "@material-symbols/svg-400/rounded/person_off.svg";
+import ArtImage from "@/components/ui/ArtImage";
 import ReadMore from "@/components/ui/ReadMore";
 
 /** Top of a character's or voice actor's page. Facts are [label, value] pairs. */
@@ -8,18 +7,15 @@ export default function PersonHeader({ name, nativeName, image, facts, descripti
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-5 gap-y-6 md:gap-x-10">
       <div className="relative aspect-[3/4] w-28 overflow-hidden rounded-2xl bg-white/10 sm:w-40 md:row-span-2 md:w-60">
-        {image ? (
-          <Image
-            src={image}
-            alt={name}
-            fill
-            priority
-            sizes="(max-width: 768px) 160px, 240px"
-            className="object-cover object-top"
-          />
-        ) : (
-          <PersonOffIcon className="absolute inset-0 m-auto size-12 text-gray-600" />
-        )}
+        <ArtImage
+          src={image}
+          alt={name}
+          kind="person"
+          seed={name}
+          priority
+          sizes="(max-width: 768px) 160px, 240px"
+          className="object-cover object-top"
+        />
       </div>
       <div className="min-w-0 self-center md:self-start">
         <h1 className="text-balance break-words text-2xl font-black leading-tight tracking-tight text-white sm:text-4xl md:text-5xl">

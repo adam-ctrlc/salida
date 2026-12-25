@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import SearchIcon from "@material-symbols/svg-400/rounded/search.svg";
 import ImageSearchIcon from "@material-symbols/svg-400/rounded/image_search.svg";
+import ArtImage from "@/components/ui/ArtImage";
 import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api";
 import { getAnimeInfo } from "@/lib/format";
@@ -169,7 +170,7 @@ export default function SearchBox({ id, shortcut = false, inline = false, onNavi
                 )}
               >
                 <span className="relative h-14 w-10 shrink-0 overflow-hidden rounded-lg bg-white/10">
-                  {poster && <Image src={poster} alt="" fill sizes="40px" className="object-cover" />}
+                  <ArtImage src={poster} seed={title} sizes="40px" className="object-cover" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold text-white">{title}</span>

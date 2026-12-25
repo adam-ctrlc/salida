@@ -95,9 +95,14 @@ html:has(dialog[open]) {
   background-color: rgba(139, 92, 246, 0.6);
 }
 
-/* Link hover effects */
+/* Link hover effects. Only what changes: "all" makes the browser watch every property. */
 a {
-  transition: all 0.3s ease;
+  transition: color 0.3s ease, background-color 0.3s ease, opacity 0.3s ease;
+}
+
+/* A tapped link whose page is still loading */
+a:has([data-pending]) {
+  opacity: 0.6;
 }
 
 @theme inline {

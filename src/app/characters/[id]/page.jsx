@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import ArtImage from "@/components/ui/ArtImage";
 import AnimeCard from "@/components/features/anime/AnimeCard";
 import AnimeGrid from "@/components/features/anime/AnimeGrid";
 import PersonHeader from "@/components/features/characters/PersonHeader";
@@ -8,6 +8,10 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { PageName } from "@/hooks/usePageName";
 import { getCharacter } from "@/lib/anilist-server";
 import { pageMetadata } from "@/lib/metadata";
+
+// Built on the first visit, then served ready-made and refreshed every hour.
+export const revalidate = 3600;
+export const generateStaticParams = () => [];
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
@@ -51,9 +55,13 @@ export default async function CharacterPage({ params }) {
                     className="group flex items-center gap-3 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
                   >
                     <span className="relative size-11 shrink-0 overflow-hidden rounded-full bg-white/10">
-                      {voice.image && (
-                        <Image src={voice.image} alt="" fill sizes="44px" className="object-cover object-top" />
-                      )}
+                      <ArtImage
+                        src={voice.image}
+                        kind="person"
+                        seed={voice.name}
+                        sizes="44px"
+                        className="object-cover object-top"
+                      />
                     </span>
                     <span className="font-bold text-white transition-colors group-hover:text-violet-300">
                       {voice.name}

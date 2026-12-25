@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import CloseIcon from "@material-symbols/svg-400/rounded/close.svg";
+import ArtImage from "@/components/ui/ArtImage";
 import IconButton from "@/components/ui/IconButton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { removeProgress, useProgress } from "@/hooks/useSavedItems";
@@ -27,15 +27,12 @@ export default function ContinueWatching() {
                 aria-label={`Continue ${title}, Episode ${episode}`}
                 className="group relative block aspect-video overflow-hidden rounded-xl bg-white/10 outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
               >
-                {(image || poster) && (
-                  <Image
-                    src={image || poster}
-                    alt=""
-                    fill
-                    sizes="224px"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                )}
+                <ArtImage
+                  src={image || poster}
+                  seed={title}
+                  sizes="224px"
+                  className="object-cover transition-transform duration-500 group-hover:scale-105"
+                />
                 <span className="absolute inset-x-0 bottom-0 h-1 bg-black/60">
                   <span
                     className="block h-full bg-violet-500"

@@ -27,6 +27,10 @@ const nextConfig = {
     ],
   },
   reactStrictMode: true,
+  // The logo is on every page, so browsers keep it for a day.
+  headers: async () => [
+    { source: '/icon.svg', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
+  ],
   experimental: {
     // Pages visited in the last few minutes open again without asking the server.
     staleTimes: { dynamic: 180, static: 300 },

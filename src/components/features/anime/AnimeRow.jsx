@@ -1,5 +1,5 @@
-import Image from "next/image";
-import Link from "next/link";
+import HoverLink from "@/components/ui/HoverLink";
+import ArtImage from "@/components/ui/ArtImage";
 import { getAnimeInfo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +12,7 @@ export default function AnimeRow({ anime, large = false, children }) {
   const image = (large && anime.attributes?.posterImage?.large) || poster;
 
   return (
-    <Link
+    <HoverLink
       href={`/detail/${anime.id}`}
       className={cn(
         "group flex rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-violet-300",
@@ -25,18 +25,15 @@ export default function AnimeRow({ anime, large = false, children }) {
           large ? "aspect-video w-full rounded-2xl md:aspect-[4/3]" : "h-20 w-14 rounded-xl"
         )}
       >
-        {image && (
-          <Image
-            src={image}
-            alt=""
-            fill
-            sizes={large ? "(max-width: 768px) 100vw, 320px" : "56px"}
-            className={cn(
-              "object-cover transition-transform duration-500 group-hover:scale-105",
-              large && "object-[center_25%]"
-            )}
-          />
-        )}
+        <ArtImage
+          src={image}
+          seed={title}
+          sizes={large ? "(max-width: 768px) 100vw, 320px" : "56px"}
+          className={cn(
+            "object-cover transition-transform duration-500 group-hover:scale-105",
+            large && "object-[center_25%]"
+          )}
+        />
       </span>
       <span className="min-w-0 flex-1">
         <span
@@ -51,6 +48,6 @@ export default function AnimeRow({ anime, large = false, children }) {
           {children}
         </span>
       </span>
-    </Link>
+    </HoverLink>
   );
 }

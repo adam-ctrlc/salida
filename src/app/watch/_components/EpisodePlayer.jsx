@@ -16,6 +16,7 @@ import SkipForward from "@material-symbols/svg-400/rounded/skip_next-fill.svg";
 import Captions from "@material-symbols/svg-400/rounded/closed_caption.svg";
 import TrailerIcon from "@material-symbols/svg-400/rounded/smart_display.svg";
 import Gauge from "@material-symbols/svg-400/rounded/speed.svg";
+import { ArtPlaceholder } from "@/components/ui/ArtImage";
 import IconButton from "@/components/ui/IconButton";
 import { Slider } from "@/components/ui/slider";
 import { useFullscreen } from "@/hooks/useFullscreen";
@@ -123,9 +124,11 @@ export default function EpisodePlayer({
       )}
 
       <div className={cn("absolute inset-x-0", isFullscreen ? "inset-y-0" : PLAYER_PICTURE)}>
+        {/* Shows through when the picture is missing or fails to load */}
+        <ArtPlaceholder kind="none" />
         <video
           ref={videoRef}
-          className={`h-full w-full cursor-pointer ${isFullscreen ? 'object-contain' : 'object-cover'}`}
+          className={`relative h-full w-full cursor-pointer ${isFullscreen ? 'object-contain' : 'object-cover'}`}
           poster={poster}
           onClick={togglePlay}
         >

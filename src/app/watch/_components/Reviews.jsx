@@ -1,10 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Image from "next/image";
 import Star from "@material-symbols/svg-400/rounded/star-fill.svg";
 import ThumbsUp from "@material-symbols/svg-400/rounded/thumb_up.svg";
-import User from "@material-symbols/svg-400/rounded/person.svg";
+import ArtImage from "@/components/ui/ArtImage";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { useApi } from "@/hooks/useApi";
 import { getReviews } from "@/lib/anime-service";
@@ -65,11 +64,13 @@ function ReviewComment({ review }) {
   return (
     <li className="flex gap-3 sm:gap-4">
       <div className="relative size-10 shrink-0 overflow-hidden rounded-full bg-white/10">
-        {user?.avatar?.tiny ? (
-          <Image src={user.avatar.tiny} alt="" fill sizes="40px" className="object-cover" />
-        ) : (
-          <User className="absolute inset-0 m-auto size-5 text-gray-500" />
-        )}
+        <ArtImage
+          src={user?.avatar?.tiny}
+          kind="person"
+          seed={user?.name}
+          sizes="40px"
+          className="object-cover"
+        />
       </div>
 
       <div className="min-w-0 flex-1">

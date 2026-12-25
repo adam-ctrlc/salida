@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Image from "next/image";
-import Link from "next/link";
 import PlayCircleIcon from "@material-symbols/svg-400/rounded/play_circle.svg";
 import Info from "@material-symbols/svg-400/rounded/info.svg";
 import ChevronLeft from "@material-symbols/svg-400/rounded/chevron_left.svg";
@@ -10,8 +8,10 @@ import ChevronRight from "@material-symbols/svg-400/rounded/chevron_right.svg";
 import Star from "@material-symbols/svg-400/rounded/star-fill.svg";
 import Calendar from "@material-symbols/svg-400/rounded/calendar_today.svg";
 import Clapperboard from "@material-symbols/svg-400/rounded/movie.svg";
+import HoverLink from "@/components/ui/HoverLink";
 import { Button } from "@/components/ui/button";
 import MyListButton from "@/components/features/anime/MyListButton";
+import ArtImage from "@/components/ui/ArtImage";
 import IconButton from "@/components/ui/IconButton";
 import { getAnimeInfo } from "@/lib/format";
 
@@ -49,8 +49,7 @@ export default function Hero({ featuredAnime }) {
   const imageUrl =
     attr.coverImage?.large ||
     attr.coverImage?.original ||
-    attr.posterImage?.large ||
-    "/placeholder-hero.jpg";
+    attr.posterImage?.large;
   const synopsis =
     attr.synopsis?.substring(0, 180) + (attr.synopsis?.length > 180 ? "..." : "");
   const meta = [
@@ -64,16 +63,14 @@ export default function Hero({ featuredAnime }) {
     <div className="relative h-[75vh] min-h-[560px] w-full overflow-hidden md:h-[90vh]">
       {/* Background image with subtle zoom */}
       <div className="absolute inset-0 transition-transform duration-1000">
-        <Image
+        <ArtImage
           src={imageUrl}
-          alt={`Background for ${title}`}
-          fill
+          kind="none"
+          seed={title}
           priority
+          sizes="100vw"
           className="animate-subtle-zoom object-cover object-center"
           style={{ opacity: 0.65 }}
-          onError={(e) => {
-            e.target.src = "/placeholder-hero.jpg";
-          }}
         />
       </div>
 
@@ -132,20 +129,20 @@ export default function Hero({ featuredAnime }) {
               asChild
               className="group h-12 gap-2.5 rounded-full bg-violet-600 px-3.5 sm:px-7 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-violet-500 active:translate-y-0 has-[>svg]:px-3.5 sm:has-[>svg]:px-7 md:h-14 md:px-9 md:text-base md:has-[>svg]:px-9"
             >
-              <Link href={`/watch/${anime.id}/1`}>
+              <HoverLink href={`/watch/${anime.id}/1`}>
                 <PlayCircleIcon className="size-5 transition-transform group-hover:scale-110" />
                 Watch Now
-              </Link>
+              </HoverLink>
             </Button>
 
             <Button
               asChild
               className="h-12 gap-2.5 rounded-full border border-white/15 bg-white/10 px-3.5 sm:px-7 text-sm font-bold text-white backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/20 active:translate-y-0 has-[>svg]:px-3.5 sm:has-[>svg]:px-7 md:h-14 md:px-9 md:text-base md:has-[>svg]:px-9"
             >
-              <Link href={`/detail/${anime.id}`}>
+              <HoverLink href={`/detail/${anime.id}`}>
                 <Info className="size-5" />
                 Details
-              </Link>
+              </HoverLink>
             </Button>
             <MyListButton anime={anime} />
           </div>

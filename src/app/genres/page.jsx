@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import HoverLink from "@/components/ui/HoverLink";
 import PageHeading from "@/components/layout/PageHeading";
 import { getGenreArt } from "@/lib/kitsu-server";
 import { GENRES } from "@/lib/genres";
@@ -19,9 +19,9 @@ export default async function GenresPage() {
     <div className="min-h-screen px-2 pb-10 pt-4 md:px-4">
       <PageHeading title="Genres" description="Pick a mood and start browsing." />
       <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 xl:grid-cols-5">
-        {GENRES.map(({ value, label }) => (
+        {GENRES.map(({ value, label }, index) => (
           <li key={value}>
-            <Link
+            <HoverLink
               href={`/genres/${value}`}
               className="group relative block aspect-[16/10] overflow-hidden rounded-2xl bg-white/10 outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
             >
@@ -30,6 +30,7 @@ export default async function GenresPage() {
                   src={art[value]}
                   alt=""
                   fill
+                  priority={index < 6}
                   sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 20vw"
                   className="object-cover transition-transform duration-500 group-hover:scale-105"
                 />
@@ -38,7 +39,7 @@ export default async function GenresPage() {
               <span className="absolute inset-x-4 bottom-3 text-lg font-black leading-tight tracking-tight text-white transition-colors group-hover:text-violet-300 md:text-xl">
                 {label}
               </span>
-            </Link>
+            </HoverLink>
           </li>
         ))}
       </ul>

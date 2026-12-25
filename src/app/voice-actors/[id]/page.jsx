@@ -7,6 +7,10 @@ import { PageName } from "@/hooks/usePageName";
 import { getVoiceActor } from "@/lib/anilist-server";
 import { pageMetadata } from "@/lib/metadata";
 
+// Built on the first visit, then served ready-made and refreshed every hour.
+export const revalidate = 3600;
+export const generateStaticParams = () => [];
+
 export async function generateMetadata({ params }) {
   const { id } = await params;
   const person = await getVoiceActor(id);

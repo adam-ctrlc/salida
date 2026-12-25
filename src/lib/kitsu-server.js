@@ -3,7 +3,7 @@
 // the page then falls back to loading that part in the browser.
 import { notFound } from "next/navigation";
 import { fetchKitsu, slimKitsu } from "@/app/api/v1/config";
-import { ANIME_LISTS, toListPage } from "@/lib/anime-lists";
+import { ANIME_LISTS, slimList, toListPage } from "@/lib/anime-lists";
 import { loadAllEpisodes } from "@/lib/episodes";
 import { GENRES } from "@/lib/genres";
 
@@ -17,10 +17,11 @@ export async function kitsuJson(path, params, options) {
   }
 }
 
-const fetchList = (name, limit) => {
+const fetchList = async (name, limit) => {
   const { path, params } = ANIME_LISTS[name];
   const limitKey = name === "trending" ? "limit" : "page[limit]";
-  return kitsuJson(path, { ...params, [limitKey]: String(limit) });
+  const json = await kitsuJson(path, { ...params, [limitKey]: String(limit) });
+  return json && slimList(json);
 };
 
 /** The home page's lists, keyed the way useAnimeLists looks them up. */
@@ -44,21 +45,28 @@ export async function getFilteredFirstPage(filter, itemsPerPage) {
     ...ANIME_LISTS.popular.params,
     "page[limit]": String(itemsPerPage),
   });
-  return json && toListPage(json, itemsPerPage);
+  return json && toListPage(slimList(json), itemsPerPage);
 }
 
 /** A cover picture for each genre, by slug, without using the same anime twice. */
 export async function getGenreArt() {
   const pages = await Promise.all(
-    GENRES.map(({ value }) => getFilteredFirstPage({ categories: value }, 20))
+    GENRES.map(({ value }) =>
+      kitsuJson("/anime", {
+        "filter[categories]": value,
+        ...ANIME_LISTS.popular.params,
+        "fields[anime]": "coverImage",
+        "page[limit]": "20",
+      })
+    )
   );
   const used = new Set();
   const art = {};
   GENRES.forEach(({ value }, index) => {
-    const anime = pages[index]?.items.find(({ id, attributes }) => attributes.coverImage && !used.has(id));
+    const anime = pages[index]?.data.find(({ id, attributes }) => attributes.coverImage && !used.has(id));
     if (!anime) return;
     used.add(anime.id);
-    art[value] = anime.attributes.coverImage.small || anime.attributes.coverImage.original;
+    art[value] = anime.attributes.coverImage.tiny || anime.attributes.coverImage.original;
   });
   return art;
 }
@@ -84,11 +92,27 @@ export async function getAnimeCategories(id) {
 
 export async function getAnimeEpisodes(id) {
   if (!isId(id)) return null;
-  return loadAllEpisodes((limit, offset) =>
+  const episodes = await loadAllEpisodes((limit, offset) =>
     kitsuJson(`/anime/${id}/episodes`, {
       sort: "number",
       "page[limit]": String(limit),
       "page[offset]": String(offset),
     })
+  );
+  // Only what the watch page shows: long shows send 200 of these
+  return (
+    episodes &&
+    episodes.map(({ id: episodeId, attributes }) => ({
+      id: episodeId,
+      attributes: {
+        number: attributes.number,
+        seasonNumber: attributes.seasonNumber,
+        canonicalTitle: attributes.canonicalTitle,
+        synopsis: attributes.synopsis,
+        airdate: attributes.airdate,
+        length: attributes.length,
+        thumbnail: attributes.thumbnail?.original && { original: attributes.thumbnail.original },
+      },
+    }))
   );
 }

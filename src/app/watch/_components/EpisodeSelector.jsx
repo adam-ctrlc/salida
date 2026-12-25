@@ -12,6 +12,7 @@ import CheckIcon from "@material-symbols/svg-400/rounded/check_circle-fill.svg";
 import Close from "@material-symbols/svg-400/rounded/close.svg";
 import ChevronLeft from "@material-symbols/svg-400/rounded/chevron_left.svg";
 import ChevronRight from "@material-symbols/svg-400/rounded/chevron_right.svg";
+import ArtImage from "@/components/ui/ArtImage";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import IconButton from "@/components/ui/IconButton";
@@ -35,21 +36,17 @@ const getTitle = (episode) =>
   episode.attributes.canonicalTitle || `Episode ${episode.attributes.number}`;
 
 function EpisodeThumbnail({ episode, anime, isCurrent, sizes }) {
-  const [failed, setFailed] = useState(false);
   const src = episode.attributes.thumbnail?.original || anime.attributes.posterImage?.small;
 
   return (
     <span className="relative block aspect-video w-full overflow-hidden rounded-xl bg-white/10">
-      {src && !failed && (
-        <Image
-          src={src}
-          alt=""
-          fill
-          sizes={sizes}
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
-          onError={() => setFailed(true)}
-        />
-      )}
+      <ArtImage
+        src={src}
+        kind={isCurrent ? "none" : "anime"}
+        seed={episode.id}
+        sizes={sizes}
+        className="object-cover transition-transform duration-500 group-hover:scale-105"
+      />
       {isCurrent && (
         <span className="absolute inset-0 flex items-center justify-center bg-black/50">
           <Play className="size-8 text-white" />
@@ -269,19 +266,40 @@ function EpisodeDialog({ episodes, currentEpisodeId, watched, onSelect, onClose,
   );
 }
 
+// Episodes kept ready on either side of the ones in view.
+const EXTRA_EPISODES = 8;
+
 // One sideways-scrolling row under the player, which can pop out into the full list.
 export default function EpisodeSelector({ episodes, currentEpisodeId, watched, onSelectEpisode, anime }) {
   const [isOpen, setIsOpen] = useState(false);
   const rowRef = useRef(null);
+  const currentIndex = episodes.findIndex(({ id }) => id === currentEpisodeId);
+  // Long shows have 200 episodes, so only those near the view are drawn; the rest hold their place.
+  const [drawn, setDrawn] = useState([currentIndex - EXTRA_EPISODES, currentIndex + EXTRA_EPISODES]);
+
+  const drawVisible = () => {
+    const row = rowRef.current;
+    const step = row.scrollWidth / episodes.length;
+    const first = Math.max(0, Math.floor(row.scrollLeft / step));
+    const last = Math.min(episodes.length - 1, Math.ceil((row.scrollLeft + row.clientWidth) / step));
+    setDrawn((range) => {
+      const isReady = Math.max(0, first - 2) >= range[0] && Math.min(episodes.length - 1, last + 2) <= range[1];
+      return isReady ? range : [first - EXTRA_EPISODES, last + EXTRA_EPISODES];
+    });
+  };
 
   // Keep the playing episode in view inside the row, without moving the page.
   useEffect(() => {
     const row = rowRef.current;
-    const current = row?.querySelector('[aria-current="true"]');
+    const current = row?.children[currentIndex];
     if (!current) return;
     const offset = current.getBoundingClientRect().left - row.getBoundingClientRect().left;
     row.scrollTo({ left: row.scrollLeft + offset - row.clientWidth / 3, behavior: "smooth" });
-  }, [currentEpisodeId]);
+  }, [currentIndex]);
+
+  // Wide screens show more than the first guess
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(drawVisible, []);
 
   const scrollRow = (direction) => {
     const row = rowRef.current;
@@ -312,18 +330,24 @@ export default function EpisodeSelector({ episodes, currentEpisodeId, watched, o
         }
       />
 
-      <ul ref={rowRef} className="custom-scrollbar flex gap-4 overflow-x-auto p-1 pb-3">
-        {episodes.map((episode) => (
-          <li key={episode.id} className="w-40 shrink-0 sm:w-52">
-            <EpisodeButton
-              episode={episode}
-              anime={anime}
-              isCurrent={episode.id === currentEpisodeId}
-              isWatched={watched.has(episode.attributes.number)}
-              onSelect={onSelectEpisode}
-              view="grid"
-              sizes="208px"
-            />
+      <ul
+        ref={rowRef}
+        onScroll={drawVisible}
+        className="custom-scrollbar flex gap-4 overflow-x-auto p-1 pb-3"
+      >
+        {episodes.map((episode, index) => (
+          <li key={episode.id} className="min-h-40 w-40 shrink-0 sm:min-h-46 sm:w-52">
+            {index >= drawn[0] && index <= drawn[1] && (
+              <EpisodeButton
+                episode={episode}
+                anime={anime}
+                isCurrent={episode.id === currentEpisodeId}
+                isWatched={watched.has(episode.attributes.number)}
+                onSelect={onSelectEpisode}
+                view="grid"
+                sizes="208px"
+              />
+            )}
           </li>
         ))}
       </ul>

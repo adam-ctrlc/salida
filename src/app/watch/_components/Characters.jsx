@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import SortIcon from "@material-symbols/svg-400/rounded/swap_vert.svg";
+import ArtImage from "@/components/ui/ArtImage";
 import CharacterCard from "@/components/features/characters/CharacterCard";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,11 +22,9 @@ function VoiceActor({ name, image, href }) {
   const className = "mt-2 flex items-center gap-1.5 text-xs text-gray-400";
   const content = (
     <>
-      {image && (
-        <span className="relative size-5 shrink-0 overflow-hidden rounded-full bg-white/10">
-          <Image src={image} alt="" fill sizes="20px" className="object-cover object-top" />
-        </span>
-      )}
+      <span className="relative size-5 shrink-0 overflow-hidden rounded-full bg-white/10">
+        <ArtImage src={image} kind="person" seed={name} sizes="20px" className="object-cover object-top" />
+      </span>
       <span className="min-w-0 truncate">{name}</span>
     </>
   );

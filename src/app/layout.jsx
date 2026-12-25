@@ -31,7 +31,8 @@ export default function RootLayout({ children }) {
             <Navbar />
             <Sidebar />
             <div className="flex flex-grow flex-col md:pl-20">
-              <main className="flex-grow container mx-auto px-4">{children}</main>
+              {/* At least a screen tall, so the footer never shows first while a page loads */}
+              <main className="container mx-auto min-h-dvh flex-grow px-4">{children}</main>
               <Footer />
             </div>
           </div>
