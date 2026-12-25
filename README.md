@@ -18,11 +18,10 @@ A modern, responsive anime discovery and streaming information platform built wi
 - **Deep Information**: Synopsis, ratings, rankings, and production studio highlights.
 - **Character & Voice Actors**: Detailed character cards featuring Japanese voice actors (Seiyuu).
 - **Community Reviews**: Read user reviews with spoiler protection and markdown formatting.
-- **Memorable Quotes**: Curated list of iconic lines from the series.
 - **Streaming Links**: Direct links to official streaming platforms (Crunchyroll, Netflix, Hulu, etc.).
 
 ### 📺 Watch Experience
-- **Custom Player**: A custom-built player with a simulated playback engine — play/pause, ±10s seek, previous/next episode, a hover-expand volume slider, playback-speed and subtitle menus, and custom fullscreen.
+- **Custom Player**: A custom-built player with a simulated playback engine — play/pause, ±10s seek, previous/next episode, a hover-expand volume slider, playback-speed and subtitle buttons, and custom fullscreen.
 - **Playback Options**: Toggle autoplay, auto-play next, skip intro, loop, and a "lights off" theater mode.
 - **Episode Browser**: Compact episode list with list / numbers / grid views, search, and a season picker for multi-season shows.
 - **Mobile Optimized**: Enhanced controls and layout for viewing on smaller screens.
@@ -35,13 +34,13 @@ A modern, responsive anime discovery and streaming information platform built wi
 - **Icons**: [Material Symbols](https://fonts.google.com/icons) (`@material-symbols/svg-400`, bundled via SVGR)
 - **Data Fetching**: Native Fetch via a shared service layer (`lib/anime-service`) and a `useApi` hook, plus SWR — with server-side dedup and chunking
 - **API**: [Kitsu API](https://kitsu.docs.apiary.io/) & Jikan API (Fallback)
-- **Utilities**: query-string, tailwind-merge, clsx
+- **Utilities**: tailwind-merge, clsx
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 
-- Node.js 18.17 or later
+- Node.js 20.9 or later
 - npm, yarn, or pnpm
 
 ### Installation
@@ -49,8 +48,8 @@ A modern, responsive anime discovery and streaming information platform built wi
 1.  **Clone the repository**
 
     ```bash
-    git clone https://github.com/adam-ctrlc/watchanime.git
-    cd watchanime
+    git clone https://github.com/adam-ctrlc/salida.git
+    cd salida
     ```
 
 2.  **Install dependencies**
@@ -96,7 +95,7 @@ src/
 │   ├── layout/             # Layout components (Navbar, Footer, Hero)
 │   ├── status/             # Status indicators (Loading, Error)
 │   └── ui/                 # shadcn/ui components (Button, Select, etc.)
-├── hooks/                  # Shared hooks (useApi)
+├── hooks/                  # Shared hooks (useApi, usePlayback, useFullscreen, etc.)
 └── lib/                    # API service layer (anime-service) & utilities
 ```
 
@@ -104,7 +103,7 @@ src/
 
 The application uses a custom design system built on top of Tailwind CSS, featuring:
 
-- **Colors**: A palette centered around rich purples (`purple-500`, `purple-600`) and deep blacks (`#121212`) for a cinematic feel.
+- **Colors**: A palette centered around violet (`violet-500`, `violet-600`) and black for a cinematic feel.
 - **Glassmorphism**: Extensive use of `backdrop-blur`, transparent backgrounds (`bg-white/5`, `bg-black/20`), and subtle borders (`border-white/10`) to create depth.
 - **Typography**: Clean, sans-serif typography ensuring readability across all devices.
 
