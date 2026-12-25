@@ -2,6 +2,7 @@
 
 import Hero from "@/components/layout/Hero";
 import AnimeSection from "@/components/features/anime/AnimeSection";
+import ContinueWatching from "@/components/features/anime/ContinueWatching";
 import RankingList from "@/components/features/anime/RankingList";
 import { SWRConfig } from "swr";
 import { useAnimeLists } from "@/hooks/useAnimeLists";
@@ -36,6 +37,7 @@ function HomeContent() {
 
       <div className="grid gap-12 px-2 py-10 md:px-4 xl:grid-cols-[minmax(0,1fr)_288px] xl:gap-12">
         <div className="flex min-w-0 flex-col gap-12">
+          <ContinueWatching />
           <AnimeSection
             title="Trending Now"
             animeList={trendingAnime}
@@ -63,6 +65,8 @@ function HomeContent() {
             href="/trending"
             items={trendingAnime}
             count={5}
+            // Phones already show Trending Now further up.
+            className="max-md:hidden"
             loading={loading}
           />
         </div>

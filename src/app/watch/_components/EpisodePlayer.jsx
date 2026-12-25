@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Play from "@material-symbols/svg-400/rounded/play_arrow-fill.svg";
 import Pause from "@material-symbols/svg-400/rounded/pause-fill.svg";
 import Volume2 from "@material-symbols/svg-400/rounded/volume_up.svg";
@@ -13,21 +14,20 @@ import RotateCw from "@material-symbols/svg-400/rounded/forward_10.svg";
 import SkipBack from "@material-symbols/svg-400/rounded/skip_previous-fill.svg";
 import SkipForward from "@material-symbols/svg-400/rounded/skip_next-fill.svg";
 import Captions from "@material-symbols/svg-400/rounded/closed_caption.svg";
+import TrailerIcon from "@material-symbols/svg-400/rounded/smart_display.svg";
 import Gauge from "@material-symbols/svg-400/rounded/speed.svg";
 import IconButton from "@/components/ui/IconButton";
 import { Slider } from "@/components/ui/slider";
 import { useFullscreen } from "@/hooks/useFullscreen";
 import { usePlayback } from "@/hooks/usePlayback";
+import { formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { PLAYER_CONTROLS_BOTTOM } from "./player-size";
+import { PLAYER_CONTROLS_BOTTOM, PLAYER_PICTURE } from "./player-size";
 
 const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const SUBTITLE_TRACKS = ["Off", "English", "Spanish", "Japanese"];
 
 const nextOption = (options, current) => options[(options.indexOf(current) + 1) % options.length];
-
-const formatTime = (seconds) =>
-  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 export default function EpisodePlayer({
   episode,
@@ -41,6 +41,10 @@ export default function EpisodePlayer({
   loop = false,
   playbackOptions = [],
   onControlsVisibleChange,
+  getStartTime,
+  onProgress,
+  // Left out when there is no trailer.
+  onPlayTrailer,
 }) {
   const videoRef = useRef(null);
   const containerRef = useRef(null);
@@ -61,6 +65,8 @@ export default function EpisodePlayer({
     skipIntro,
     loop,
     onEnded: autoNext ? onNext : undefined,
+    getStartTime,
+    onProgress,
   });
 
   const silent = isMuted || volume === 0;
@@ -96,10 +102,10 @@ export default function EpisodePlayer({
     onControlsVisibleChange?.(controlsVisible);
   }, [controlsVisible, onControlsVisibleChange]);
 
-  const smallButton = "size-8 md:size-10";
-  const smallIcon = "size-5 md:size-6";
+  const poster = thumbnail?.original || posterImage?.large || posterImage?.original;
+  const smallButton = "size-9 md:size-10";
   const optionClass =
-    "flex h-8 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-2 text-xs font-bold text-white/80 transition-colors hover:bg-white/10 hover:text-white md:h-10 md:px-3 md:text-sm";
+    "flex h-9 min-w-9 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full px-1.5 text-sm font-bold text-white/80 transition-colors hover:bg-white/10 hover:text-white md:h-10 md:px-3";
 
   return (
     <div
@@ -108,12 +114,19 @@ export default function EpisodePlayer({
       onMouseMove={handleMouseMove}
       onMouseLeave={() => setShowControls(false)}
     >
-      {/* Video Element. Phones stop it partway behind the episode row to avoid a tall crop */}
-      <div className={cn("absolute inset-x-0 top-0", isFullscreen ? "bottom-0" : "bottom-36 md:bottom-0")}>
+      {/* Phones show the whole picture, so blurred art fills the rest */}
+      {!isFullscreen && poster && (
+        <div aria-hidden="true" className="absolute inset-0 md:hidden">
+          <Image src={poster} alt="" fill sizes="100vw" className="scale-125 object-cover opacity-40 blur-2xl" />
+          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black to-transparent" />
+        </div>
+      )}
+
+      <div className={cn("absolute inset-x-0", isFullscreen ? "inset-y-0" : PLAYER_PICTURE)}>
         <video
           ref={videoRef}
           className={`h-full w-full cursor-pointer ${isFullscreen ? 'object-contain' : 'object-cover'}`}
-          poster={thumbnail?.original || posterImage?.large || posterImage?.original}
+          poster={poster}
           onClick={togglePlay}
         >
           Your browser does not support the video tag.
@@ -121,11 +134,11 @@ export default function EpisodePlayer({
         {!isFullscreen && (
           <>
             {/* Always melts the bottom edge into the page */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-40 bg-gradient-to-t from-black to-transparent md:block" />
             {/* Darker backing for the controls and episode row; leaves with them */}
             <div
               className={cn(
-                "pointer-events-none absolute inset-x-0 bottom-0 h-[85%] bg-gradient-to-t from-black via-black/70 via-60% to-transparent transition-opacity duration-500 md:h-[34rem]",
+                "pointer-events-none absolute inset-x-0 bottom-0 hidden h-[34rem] bg-gradient-to-t from-black via-black/70 via-60% to-transparent transition-opacity duration-500 md:block",
                 controlsVisible ? "opacity-100" : "opacity-0"
               )}
             />
@@ -135,30 +148,42 @@ export default function EpisodePlayer({
 
       {/* Darkens the top edge so the transparent header stays readable */}
       {!isFullscreen && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 hidden h-32 bg-gradient-to-b from-black/70 to-transparent md:block" />
       )}
 
       {/* Controls */}
-      <div className={`absolute left-0 right-0 pb-3 pt-10 ${isFullscreen ? 'bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent md:pb-6' : `${PLAYER_CONTROLS_BOTTOM} md:pl-20`} transition-opacity duration-300 ${controlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
-        <div className={`flex flex-col gap-2 px-4 md:gap-4 md:px-6 ${isFullscreen ? "" : "container mx-auto"}`}>
+      <div
+        className={cn(
+          "absolute inset-x-0 pb-3 transition-opacity duration-300 md:pt-10",
+          !controlsVisible && "pointer-events-none opacity-0",
+          isFullscreen
+            ? "bottom-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent pt-10 md:pb-6"
+            : // On phones they sit below the picture, so there is no need to fade them
+              cn(PLAYER_CONTROLS_BOTTOM, "max-md:pointer-events-auto max-md:opacity-100 md:pl-20")
+        )}
+      >
+        <div className={`flex flex-col gap-2 px-6 md:gap-4 ${isFullscreen ? "" : "container mx-auto"}`}>
           {/* Seek Bar */}
-          <div className="px-1 md:px-2">
+          <div className="flex items-center gap-3 text-xs font-bold tabular-nums md:px-2">
+            <span className="text-violet-300 md:hidden">{formatTime(currentTime)}</span>
             <Slider
               value={[currentTime]}
               max={duration}
               step={0.1}
               onValueChange={([time]) => seekTo(time)}
               className="cursor-pointer"
+              aria-label="Seek"
             />
+            <span className="text-white/80 md:hidden">{formatTime(duration)}</span>
           </div>
 
-          <div data-tooltip-gap="30" className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 items-center gap-1 md:gap-2">
-              <IconButton icon={SkipBack} label="Previous Episode" onClick={onPrev} disabled={!onPrev} className={smallButton} iconClassName={smallIcon} />
-              <IconButton icon={RotateCcw} label="Back 10 Seconds" onClick={() => seekBy(-10)} className="hidden lg:inline-flex" />
-              <IconButton icon={isPlaying ? Pause : Play} label={isPlaying ? "Pause" : "Play"} onClick={togglePlay} className="size-9 text-white md:size-10" iconClassName="size-6 md:size-7" />
-              <IconButton icon={RotateCw} label="Forward 10 Seconds" onClick={() => seekBy(10)} className="hidden lg:inline-flex" />
-              <IconButton icon={SkipForward} label="Next Episode" onClick={onNext} disabled={!onNext} className={smallButton} iconClassName={smallIcon} />
+          <div data-tooltip-gap="30" className="-mx-2 flex items-center justify-between md:mx-0 md:gap-2">
+            <div className="flex min-w-0 items-center md:flex-1 md:gap-2">
+              <IconButton icon={SkipBack} label="Previous Episode" onClick={onPrev} disabled={!onPrev} className={smallButton} />
+              <IconButton icon={RotateCcw} label="Back 10 Seconds" onClick={() => seekBy(-10)} className={cn(smallButton, "md:hidden lg:inline-flex")} />
+              <IconButton icon={isPlaying ? Pause : Play} label={isPlaying ? "Pause" : "Play"} onClick={togglePlay} className="size-11 text-white md:size-10" iconClassName="size-8 md:size-7" />
+              <IconButton icon={RotateCw} label="Forward 10 Seconds" onClick={() => seekBy(10)} className={cn(smallButton, "md:hidden lg:inline-flex")} />
+              <IconButton icon={SkipForward} label="Next Episode" onClick={onNext} disabled={!onNext} className={smallButton} />
 
               {/* Volume. The slider expands on hover */}
               <div className="group/vol ml-1 hidden items-center sm:flex">
@@ -175,12 +200,12 @@ export default function EpisodePlayer({
                 </div>
               </div>
 
-              <div className="text-white/90 text-[10px] md:text-sm font-black tracking-tighter ml-1 md:ml-2">
+              <div className="ml-2 hidden text-sm font-black tracking-tighter text-white/90 md:block">
                 <span className="text-violet-300">{formatTime(currentTime)}</span>
                 <span className="mx-1 opacity-40">/</span>
                 <span className="opacity-80">{formatTime(duration)}</span>
               </div>
-              <span className="ml-2 whitespace-nowrap text-xs font-bold text-white md:ml-3 md:text-sm">
+              <span className="ml-3 hidden whitespace-nowrap text-sm font-bold text-white md:block">
                 Episode {number}
               </span>
               {canonicalTitle && (
@@ -190,9 +215,12 @@ export default function EpisodePlayer({
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1 md:gap-2">
-              {/* Smaller screens show these as switches below the player */}
+            <div className="flex shrink-0 items-center md:gap-2">
+              {/* Smaller screens show these below the episodes */}
               <div className="hidden items-center gap-1 lg:flex">
+                {onPlayTrailer && (
+                  <IconButton icon={TrailerIcon} label="Watch Trailer" onClick={onPlayTrailer} />
+                )}
                 {playbackOptions.map(({ key, label, icon, checked, onChange }) => (
                   <IconButton
                     key={key}
@@ -210,9 +238,9 @@ export default function EpisodePlayer({
                 onClick={() => setSubtitle(nextOption(SUBTITLE_TRACKS, subtitle))}
                 data-tooltip="Change Subtitles"
                 aria-label={`Subtitles: ${subtitle}`}
-                className={optionClass}
+                className={cn(optionClass, "max-[350px]:hidden", subtitle !== "Off" && "text-violet-300")}
               >
-                <Captions className="size-5 md:size-6" />
+                <Captions className="size-6" />
                 <span className="hidden xl:inline">{subtitle === "Off" ? "Subtitles Off" : subtitle}</span>
               </button>
               <button
@@ -226,7 +254,7 @@ export default function EpisodePlayer({
                 {speed}x
               </button>
 
-              <IconButton icon={isFullscreen ? Minimize : Maximize} label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"} onClick={toggleFullscreen} className={smallButton} iconClassName={smallIcon} />
+              <IconButton icon={isFullscreen ? Minimize : Maximize} label={isFullscreen ? "Exit Fullscreen" : "Fullscreen"} onClick={toggleFullscreen} className={smallButton} />
             </div>
           </div>
         </div>

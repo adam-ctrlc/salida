@@ -2,18 +2,67 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import ArrowUpAZ from "@material-symbols/svg-400/rounded/arrow_upward.svg";
-import ArrowDownZA from "@material-symbols/svg-400/rounded/arrow_downward.svg";
-import UserX from "@material-symbols/svg-400/rounded/person_off.svg";
-import { cn } from "@/lib/utils";
+import Link from "next/link";
+import SortIcon from "@material-symbols/svg-400/rounded/swap_vert.svg";
+import CharacterCard from "@/components/features/characters/CharacterCard";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
+// Characters arrive with the main cast first. Each click moves to the next order.
+const ORDERS = [
+  { label: "Main First" },
+  { label: "A-Z", compare: (a, b) => a.name.localeCompare(b.name) },
+  { label: "Z-A", compare: (a, b) => b.name.localeCompare(a.name) },
+];
+const PREVIEW_COUNT = 6;
+const GRID_CLASS = "grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-6";
 
-export default function Characters({ characters }) {
+function VoiceActor({ name, image, href }) {
+  const className = "mt-2 flex items-center gap-1.5 text-xs text-gray-400";
+  const content = (
+    <>
+      {image && (
+        <span className="relative size-5 shrink-0 overflow-hidden rounded-full bg-white/10">
+          <Image src={image} alt="" fill sizes="20px" className="object-cover object-top" />
+        </span>
+      )}
+      <span className="min-w-0 truncate">{name}</span>
+    </>
+  );
+
+  if (!href) return <p className={className}>{content}</p>;
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      aria-label={`Voiced by ${name}`}
+      data-tooltip={`Voiced by ${name}`}
+      className={cn(className, "hover:text-violet-300")}
+    >
+      {content}
+    </Link>
+  );
+}
+
+export default function Characters({ characters, loading }) {
   const [showMore, setShowMore] = useState(false);
-  const [sortOrder, setSortOrder] = useState("asc");
+  const [orderIndex, setOrderIndex] = useState(0);
 
-  if (!characters || characters.length === 0) {
+  if (loading) {
+    return (
+      <section>
+        <SectionHeading title="Characters" />
+        <div className={GRID_CLASS}>
+          {Array.from({ length: PREVIEW_COUNT }, (_, i) => (
+            <Skeleton key={i} className="aspect-[3/4] rounded-2xl" />
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (characters.length === 0) {
     return (
       <section>
         <SectionHeading title="Characters" />
@@ -22,13 +71,9 @@ export default function Characters({ characters }) {
     );
   }
 
-  const ascending = sortOrder === "asc";
-  const nameOf = (character) => character.characterData?.attributes?.name || "Unknown Character";
-  const sortedCharacters = [...characters].sort((a, b) =>
-    ascending ? nameOf(a).localeCompare(nameOf(b)) : nameOf(b).localeCompare(nameOf(a))
-  );
-  const displayedCharacters = showMore ? sortedCharacters : sortedCharacters.slice(0, 6);
-  const SortIcon = ascending ? ArrowUpAZ : ArrowDownZA;
+  const order = ORDERS[orderIndex];
+  const sorted = order.compare ? [...characters].sort(order.compare) : characters;
+  const displayed = showMore ? sorted : sorted.slice(0, PREVIEW_COUNT);
 
   return (
     <section>
@@ -37,73 +82,32 @@ export default function Characters({ characters }) {
         action={
           <button
             type="button"
-            onClick={() => setSortOrder(ascending ? "desc" : "asc")}
+            onClick={() => setOrderIndex((orderIndex + 1) % ORDERS.length)}
+            aria-label={`Sorted by ${order.label}`}
+            data-tooltip="Change Order"
             className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-bold text-violet-300 transition-colors hover:bg-white/10 hover:text-white"
-            data-tooltip={ascending ? "Sort Z-A" : "Sort A-Z"}
           >
             <SortIcon className="size-4" />
-            {ascending ? "A-Z" : "Z-A"}
+            {order.label}
           </button>
         }
       />
-      <ul className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-6">
-        {displayedCharacters.map((character) => {
-          const role = character.attributes?.role || "Unknown";
-          const name = nameOf(character);
-          // Kitsu's resized versions have broken colours; only the original is right.
-          const image = character.characterData?.attributes?.image?.original;
-          const voice = character.voiceActors?.[0]?.attributes;
-
-          return (
-            <li key={character.id} className="min-w-0">
-              <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-white/10">
-                {image ? (
-                  <Image
-                    src={image}
-                    alt={name}
-                    fill
-                    className="object-cover object-top"
-                    sizes="(max-width: 640px) 33vw, 180px"
-                  />
-                ) : (
-                  <UserX className="absolute inset-0 m-auto size-8 text-gray-600" />
-                )}
-              </div>
-              <p className="mt-2.5 truncate text-sm font-bold text-white" title={name}>
-                {name}
-              </p>
-              <p
-                className={cn(
-                  "text-xs font-medium capitalize",
-                  role.toLowerCase() === "main" ? "text-violet-400" : "text-gray-500"
-                )}
-              >
-                {role}
-              </p>
-              {voice?.name &&
-                (voice.url ? (
-                  <a
-                    href={voice.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1 block truncate text-xs text-gray-400 hover:text-violet-300"
-                  >
-                    Voice: {voice.name}
-                  </a>
-                ) : (
-                  <p className="mt-1 truncate text-xs text-gray-400">Voice: {voice.name}</p>
-                ))}
-            </li>
-          );
-        })}
+      <ul className={GRID_CLASS}>
+        {displayed.map(({ id, name, role, image, href, voice }) => (
+          <li key={id} className="min-w-0">
+            <CharacterCard name={name} image={image} role={role} href={href}>
+              {voice && <VoiceActor {...voice} />}
+            </CharacterCard>
+          </li>
+        ))}
       </ul>
-      {sortedCharacters.length > 6 && (
+      {sorted.length > PREVIEW_COUNT && (
         <button
           type="button"
           onClick={() => setShowMore(!showMore)}
           className="mt-5 cursor-pointer rounded-full py-2 text-sm font-bold text-violet-300 transition-colors hover:text-white"
         >
-          {showMore ? "Show Less" : `Show All ${sortedCharacters.length} Characters`}
+          {showMore ? "Show Less" : `Show All ${sorted.length} Characters`}
         </button>
       )}
     </section>

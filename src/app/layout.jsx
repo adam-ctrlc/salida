@@ -4,16 +4,21 @@ import Navbar from "@/components/layout/Navbar";
 import Sidebar from "@/components/layout/Sidebar";
 import Footer from "@/components/layout/Footer";
 import TooltipLayer from "@/components/ui/TooltipLayer";
+import { SITE_NAME, SITE_URL } from "@/lib/metadata";
 
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata = {
-  title: "Salida",
-  description: "Your place to watch the latest and greatest anime!",
-  icons: {
-    icon: "/icon.svg",
-  },
+  metadataBase: new URL(SITE_URL),
+  title: { default: `${SITE_NAME}: Find Your Next Anime`, template: `%s | ${SITE_NAME}` },
+  description: "Browse trending, popular and upcoming anime, read reviews and keep your own list.",
+  icons: { icon: "/icon.svg", apple: "/apple-icon.png" },
+  openGraph: { siteName: SITE_NAME, type: "website", url: "/" },
+  twitter: { card: "summary_large_image" },
+  appleWebApp: { title: SITE_NAME, statusBarStyle: "black" },
 };
+
+export const viewport = { themeColor: "#000000" };
 
 export default function RootLayout({ children }) {
   return (

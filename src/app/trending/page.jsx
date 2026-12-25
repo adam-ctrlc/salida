@@ -1,9 +1,16 @@
 import { createAnimeListPage } from "@/components/features/anime/createAnimeListPage";
+import { pageMetadata } from "@/lib/metadata";
+
+const text = {
+  title: "Trending Anime",
+  description: "The anime getting the most attention right now.",
+};
+
+export const metadata = pageMetadata({ ...text, path: "/trending" });
 
 export default createAnimeListPage({
   list: "trending",
-  title: "Trending Anime",
-  description: "The anime getting the most attention right now.",
+  ...text,
   searchLabel: "Search all anime",
   endpoint: "/anime/trending",
   itemsPerPage: 20,

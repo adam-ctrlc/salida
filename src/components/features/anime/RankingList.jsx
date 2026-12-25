@@ -9,11 +9,11 @@ import { cn } from "@/lib/utils";
 import AnimeRow from "./AnimeRow";
 
 // Ranked list for the right column: #1 gets a large picture, the rest are compact rows.
-export default function RankingList({ title, href, items = [], count = 10, loading }) {
+export default function RankingList({ title, href, items = [], count = 10, loading, className }) {
   const ranked = items.slice(0, count);
 
   return (
-    <section>
+    <section className={className}>
       <SectionHeading
         title={title}
         action={

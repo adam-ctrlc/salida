@@ -11,6 +11,7 @@ import Star from "@material-symbols/svg-400/rounded/star-fill.svg";
 import Calendar from "@material-symbols/svg-400/rounded/calendar_today.svg";
 import Clapperboard from "@material-symbols/svg-400/rounded/movie.svg";
 import { Button } from "@/components/ui/button";
+import MyListButton from "@/components/features/anime/MyListButton";
 import IconButton from "@/components/ui/IconButton";
 import { getAnimeInfo } from "@/lib/format";
 
@@ -19,10 +20,12 @@ export default function Hero({ featuredAnime }) {
 
   useEffect(() => {
     if (!featuredAnime || featuredAnime.length === 0) return;
-    const timer = setTimeout(() => {
+    const timer = setInterval(() => {
+      // Stay on this anime while its My List dialog is open
+      if (document.querySelector("dialog[open]")) return;
       setCurrentSlide((prev) => (prev + 1) % featuredAnime.length);
     }, 7000);
-    return () => clearTimeout(timer);
+    return () => clearInterval(timer);
   }, [currentSlide, featuredAnime]);
 
   if (!featuredAnime || featuredAnime.length === 0) {
@@ -124,10 +127,10 @@ export default function Hero({ featuredAnime }) {
             </p>
           )}
 
-          <div className="mt-2 flex flex-wrap items-center gap-3">
+          <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-3">
             <Button
               asChild
-              className="group h-12 gap-2.5 rounded-full bg-violet-600 px-7 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-violet-500 active:translate-y-0 has-[>svg]:px-7 md:h-14 md:px-9 md:text-base md:has-[>svg]:px-9"
+              className="group h-12 gap-2.5 rounded-full bg-violet-600 px-3.5 sm:px-7 text-sm font-bold text-white transition-all hover:-translate-y-0.5 hover:bg-violet-500 active:translate-y-0 has-[>svg]:px-3.5 sm:has-[>svg]:px-7 md:h-14 md:px-9 md:text-base md:has-[>svg]:px-9"
             >
               <Link href={`/watch/${anime.id}/1`}>
                 <PlayCircleIcon className="size-5 transition-transform group-hover:scale-110" />
@@ -137,13 +140,14 @@ export default function Hero({ featuredAnime }) {
 
             <Button
               asChild
-              className="h-12 gap-2.5 rounded-full border border-white/15 bg-white/10 px-7 text-sm font-bold text-white backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/20 active:translate-y-0 has-[>svg]:px-7 md:h-14 md:px-9 md:text-base md:has-[>svg]:px-9"
+              className="h-12 gap-2.5 rounded-full border border-white/15 bg-white/10 px-3.5 sm:px-7 text-sm font-bold text-white backdrop-blur-xl transition-all hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/20 active:translate-y-0 has-[>svg]:px-3.5 sm:has-[>svg]:px-7 md:h-14 md:px-9 md:text-base md:has-[>svg]:px-9"
             >
               <Link href={`/detail/${anime.id}`}>
                 <Info className="size-5" />
                 Details
               </Link>
             </Button>
+            <MyListButton anime={anime} />
           </div>
         </div>
         </div>
@@ -151,7 +155,7 @@ export default function Hero({ featuredAnime }) {
 
       {/* Slide controls: arrows either side of the indicators */}
       {featuredAnime.length > 1 && (
-        <div className="absolute bottom-4 right-4 z-20 flex items-center gap-3 md:bottom-8 md:right-12">
+        <div className="absolute bottom-4 right-6 z-20 flex items-center gap-3 md:bottom-8 md:right-12">
           <IconButton
             icon={ChevronLeft}
             label="Previous Slide"

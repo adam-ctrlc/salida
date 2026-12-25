@@ -8,6 +8,7 @@ import LayoutGrid from "@material-symbols/svg-400/rounded/grid_view.svg";
 import List from "@material-symbols/svg-400/rounded/format_list_bulleted.svg";
 import Hash from "@material-symbols/svg-400/rounded/tag.svg";
 import Expand from "@material-symbols/svg-400/rounded/open_in_full.svg";
+import CheckIcon from "@material-symbols/svg-400/rounded/check_circle-fill.svg";
 import Close from "@material-symbols/svg-400/rounded/close.svg";
 import ChevronLeft from "@material-symbols/svg-400/rounded/chevron_left.svg";
 import ChevronRight from "@material-symbols/svg-400/rounded/chevron_right.svg";
@@ -58,7 +59,7 @@ function EpisodeThumbnail({ episode, anime, isCurrent, sizes }) {
   );
 }
 
-function EpisodeButton({ episode, anime, isCurrent, onSelect, view, sizes }) {
+function EpisodeButton({ episode, anime, isCurrent, isWatched, onSelect, view, sizes }) {
   const { number, airdate } = episode.attributes;
   const title = getTitle(episode);
   const buttonProps = {
@@ -72,14 +73,16 @@ function EpisodeButton({ episode, anime, isCurrent, onSelect, view, sizes }) {
     return (
       <button
         {...buttonProps}
-        aria-label={`Episode ${number}: ${title}`}
+        aria-label={`Episode ${number}: ${title}${isWatched ? ", watched" : ""}`}
         data-tooltip={title}
         className={cn(
           "flex aspect-square w-full cursor-pointer items-center justify-center rounded-full text-sm font-bold transition-colors",
           focusClass,
           isCurrent
             ? "bg-violet-600 text-white"
-            : "bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white"
+            : isWatched
+              ? "bg-violet-500/25 text-violet-200 hover:bg-violet-500/40 hover:text-white"
+              : "bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white"
         )}
       >
         {number}
@@ -112,6 +115,12 @@ function EpisodeButton({ episode, anime, isCurrent, onSelect, view, sizes }) {
         <span className="mt-1 flex flex-wrap gap-x-2.5 text-xs text-gray-300">
           <span className="font-bold text-violet-300">Ep {number}</span>
           {airdate && <span>{formatDate(airdate)}</span>}
+          {isWatched && (
+            <span className="flex items-center gap-1">
+              <CheckIcon className="size-4 text-violet-300" />
+              Watched
+            </span>
+          )}
         </span>
       </span>
     </button>
@@ -119,7 +128,7 @@ function EpisodeButton({ episode, anime, isCurrent, onSelect, view, sizes }) {
 }
 
 // The popped-out list: every episode at once, with search and other views.
-function EpisodeDialog({ episodes, currentEpisodeId, onSelect, onClose, anime }) {
+function EpisodeDialog({ episodes, currentEpisodeId, watched, onSelect, onClose, anime }) {
   const dialogRef = useRef(null);
   const listRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -242,6 +251,7 @@ function EpisodeDialog({ episodes, currentEpisodeId, onSelect, onClose, anime })
                     episode={episode}
                     anime={anime}
                     isCurrent={episode.id === currentEpisodeId}
+                    isWatched={watched.has(episode.attributes.number)}
                     onSelect={(number) => {
                       onSelect(number);
                       dialogRef.current.close();
@@ -260,7 +270,7 @@ function EpisodeDialog({ episodes, currentEpisodeId, onSelect, onClose, anime })
 }
 
 // One sideways-scrolling row under the player, which can pop out into the full list.
-export default function EpisodeSelector({ episodes, currentEpisodeId, onSelectEpisode, anime }) {
+export default function EpisodeSelector({ episodes, currentEpisodeId, watched, onSelectEpisode, anime }) {
   const [isOpen, setIsOpen] = useState(false);
   const rowRef = useRef(null);
 
@@ -309,6 +319,7 @@ export default function EpisodeSelector({ episodes, currentEpisodeId, onSelectEp
               episode={episode}
               anime={anime}
               isCurrent={episode.id === currentEpisodeId}
+              isWatched={watched.has(episode.attributes.number)}
               onSelect={onSelectEpisode}
               view="grid"
               sizes="208px"
@@ -321,6 +332,7 @@ export default function EpisodeSelector({ episodes, currentEpisodeId, onSelectEp
         <EpisodeDialog
           episodes={episodes}
           currentEpisodeId={currentEpisodeId}
+          watched={watched}
           onSelect={onSelectEpisode}
           onClose={() => setIsOpen(false)}
           anime={anime}

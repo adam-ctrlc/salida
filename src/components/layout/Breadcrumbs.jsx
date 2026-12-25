@@ -7,16 +7,21 @@ import useSWR from "swr";
 import ChevronRight from "@material-symbols/svg-400/rounded/chevron_right.svg";
 import { NAV_LINKS, isActiveLink } from "@/components/layout/Sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usePageName } from "@/hooks/usePageName";
 import { apiFetch } from "@/lib/api";
 import { getAnimeInfo } from "@/lib/format";
+import { findGenre } from "@/lib/genres";
+import { isValidSeason, seasonTitle } from "@/lib/seasons";
 import { cn } from "@/lib/utils";
 
 const HOME = NAV_LINKS[0];
+const OTHER_PAGES = { search: "Search", find: "Find by Image" };
 
 // Each crumb is { href, label }. A missing label is still loading.
 function useCrumbs() {
   // usePathname also follows the watch page's episode changes.
   const pathname = usePathname();
+  const pageName = usePageName();
   const [, section, id, episode] = pathname.split("/");
   const isAnimePage = Boolean(id) && (section === "detail" || section === "watch");
   const { data, error } = useSWR(isAnimePage ? `/anime/${id}` : null, apiFetch, {
@@ -34,7 +39,17 @@ function useCrumbs() {
       : [HOME, anime];
   }
   const current = NAV_LINKS.find(({ href }) => href !== "/" && isActiveLink(pathname, href));
-  return [HOME, current ?? { href: pathname, label: section === "search" ? "Search" : "Not Found" }];
+  if (section === "characters" || section === "voice-actors") {
+    return [HOME, { href: pathname, label: pageName || (section === "characters" ? "Character" : "Voice Actor") }];
+  }
+  if (current && id) {
+    const label =
+      section === "genres"
+        ? findGenre(id)?.label
+        : isValidSeason({ year: id, season: episode }) && seasonTitle({ year: id, season: episode });
+    if (label) return [HOME, current, { href: pathname, label }];
+  }
+  return [HOME, current ?? { href: pathname, label: OTHER_PAGES[section] ?? "Not Found" }];
 }
 
 /** Where you are, on every page. Phones only have room for the last step. */

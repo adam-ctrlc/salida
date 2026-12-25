@@ -6,7 +6,12 @@ import { useState } from "react";
 import StarIcon from "@material-symbols/svg-400/rounded/star-fill.svg";
 import { getAnimeInfo } from "@/lib/format";
 
-export default function AnimeCard({ anime }) {
+/**
+ * @param {string} [props.href]   Defaults to the anime's detail page.
+ * @param {ReactNode} [props.meta]    Replaces the rating, type and episode count.
+ * @param {ReactNode} [props.action]  Button beside the title.
+ */
+export default function AnimeCard({ anime, href = `/detail/${anime?.id}`, meta, action }) {
   const [imgError, setImgError] = useState(false);
 
   if (!anime || !anime.attributes) {
@@ -19,7 +24,7 @@ export default function AnimeCard({ anime }) {
   return (
     <div className="group relative flex flex-col gap-2">
       <Link
-        href={`/detail/${anime.id}`}
+        href={href}
         className="relative block w-full aspect-[2/3] overflow-hidden rounded-2xl bg-gray-900 ring-1 ring-white/10 transition-all duration-300 outline-none group-hover:ring-2 group-hover:ring-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500"
       >
         {!imgError && poster ? (
@@ -28,7 +33,7 @@ export default function AnimeCard({ anime }) {
             alt={title}
             fill
             priority={anime.priority}
-            sizes="(max-width: 640px) 33vw, (max-width: 768px) 25vw, (max-width: 1024px) 16vw, (max-width: 1536px) 14vw, 12vw"
+            sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1280px) 20vw, 14vw"
             className="object-cover transition-transform duration-500 group-hover:scale-105"
             onError={() => {
               setImgError(true);
@@ -52,25 +57,32 @@ export default function AnimeCard({ anime }) {
         </div>
       </Link>
 
-      <div className="flex flex-col gap-0.5 px-0.5">
-        <Link href={`/detail/${anime.id}`}>
-          <h3
-            className="line-clamp-1 text-xs font-semibold text-white transition-colors group-hover:text-violet-300 sm:text-[13px]"
-            title={title}
-          >
-            {title}
-          </h3>
-        </Link>
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-gray-400">
-          {rating && (
-            <span className="flex items-center gap-1 font-bold text-white">
-              <StarIcon className="size-3 text-yellow-400" />
-              {rating}
-            </span>
-          )}
-          {showType && <span className="capitalize">{showType}</span>}
-          {episodeCount && <span className="hidden sm:inline">{episodeCount} eps</span>}
+      <div className="flex items-start gap-1 px-0.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <Link href={href}>
+            <h3
+              className="line-clamp-1 text-sm font-semibold text-white transition-colors group-hover:text-violet-300 md:text-[13px]"
+              title={title}
+            >
+              {title}
+            </h3>
+          </Link>
+          <div className="flex items-center gap-1.5 text-xs font-medium text-gray-400 md:text-[11px]">
+            {meta ?? (
+              <>
+                {rating && (
+                  <span className="flex items-center gap-1 font-bold text-white">
+                    <StarIcon className="size-3 text-yellow-400" />
+                    {rating}
+                  </span>
+                )}
+                {showType && <span className="capitalize">{showType}</span>}
+                {episodeCount && <span>{episodeCount} eps</span>}
+              </>
+            )}
+          </div>
         </div>
+        {action}
       </div>
     </div>
   );

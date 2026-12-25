@@ -210,6 +210,7 @@ const LIST_FILTERS = [
   "filter[categories]",
   "filter[subtype]",
   "filter[seasonYear]",
+  "filter[season]",
 ];
 
 // Forward listing filters and pagination (page[limit]/page[offset]) onto a base param object.

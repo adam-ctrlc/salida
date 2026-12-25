@@ -5,8 +5,6 @@ import { apiFetch } from "@/lib/api";
 import { loadAllEpisodes } from "@/lib/episodes";
 import { toListPage } from "@/lib/anime-lists";
 
-const JIKAN_BASE_URL = "https://api.jikan.moe/v4";
-
 /**
  * Join a JSON:API relationship onto each item using the response `included` array.
  * @param {Object} json     The JSON:API payload ({ data, included }).
@@ -74,18 +72,15 @@ export async function getFranchise(animeId) {
   );
 }
 
-export async function getReviews(animeId, limit = 6) {
-  const json = await apiFetch(`/anime/${animeId}/reviews?limit=${limit}`);
-  return enrich(json, "user", { typeFilter: (inc) => inc.type === "users" });
-}
+const REVIEWS_PER_PAGE = 6;
 
-export async function getRelatedAnime(animeId, categories) {
-  const categoryIds = (categories || []).map((cat) => cat.id).join(",");
-  if (!categoryIds) return [];
-  const json = await apiFetch(
-    `/anime/${animeId}/related?categories=${encodeURIComponent(categoryIds)}`
-  );
-  return json.data || [];
+export async function getReviews(animeId, page) {
+  const offset = (page - 1) * REVIEWS_PER_PAGE;
+  const json = await apiFetch(`/anime/${animeId}/reviews?limit=${REVIEWS_PER_PAGE}&offset=${offset}`);
+  return {
+    reviews: enrich(json, "user", { typeFilter: (inc) => inc.type === "users" }),
+    totalPages: Math.ceil((json.meta?.count || 0) / REVIEWS_PER_PAGE),
+  };
 }
 
 /**
@@ -113,68 +108,4 @@ export async function getAnimeList({ endpoint, apiParams = {}, page = 1, itemsPe
 
   const json = await apiFetch(`${path}?${search.toString()}`);
   return toListPage(json, itemsPerPage);
-}
-
-// ---------------------------------------------------------------------------
-// Characters (Kitsu with Jikan fallback)
-// ---------------------------------------------------------------------------
-
-function enrichKitsuCharacters(json) {
-  const included = json?.included || [];
-  return (json?.data || [])
-    .map((charRelation) => {
-      const characterId = charRelation.relationships?.character?.data?.id;
-      const characterData = included.find(
-        (inc) =>
-          inc.id === characterId &&
-          (inc.type === "characters" || inc.type === "character")
-      );
-
-      return { ...charRelation, characterData };
-    })
-    .filter((c) => c.characterData);
-}
-
-function mapJikanCharacters(jikanData) {
-  return (jikanData?.data || []).map((jc) => ({
-    id: `jikan-${jc.character.mal_id}`,
-    attributes: { role: jc.role },
-    characterData: {
-      attributes: {
-        name: jc.character.name,
-        image: { original: jc.character.images?.jpg?.image_url },
-      },
-    },
-    voiceActors: jc.voice_actors
-      ?.filter((va) => va.language === "Japanese")
-      ?.map((va) => ({
-        attributes: {
-          name: va.person.name,
-          image: va.person.images?.jpg?.image_url,
-          url: va.person.url,
-        },
-      })),
-  }));
-}
-
-/**
- * Characters enriched from Kitsu; falls back to Jikan (via the MAL id) when
- * Kitsu has no character data.
- */
-export async function getAnimeCharacters(animeId) {
-  const charJson = await apiFetch(`/anime/${animeId}/characters`, { allowError: true });
-  const kitsuCharacters = charJson ? enrichKitsuCharacters(charJson) : [];
-  if (kitsuCharacters.length > 0) return kitsuCharacters;
-
-  const ext = await apiFetch(`/anime/${animeId}/external-ids`, { allowError: true });
-  if (!ext?.malId) return [];
-
-  try {
-    const jikanRes = await fetch(`${JIKAN_BASE_URL}/anime/${ext.malId}/characters`);
-    if (!jikanRes.ok) return [];
-    return mapJikanCharacters(await jikanRes.json());
-  } catch (err) {
-    console.error("Jikan fetch error:", err);
-    return [];
-  }
 }

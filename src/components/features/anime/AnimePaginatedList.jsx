@@ -15,27 +15,11 @@ import { Input } from "@/components/ui/input";
 import ErrorDisplay from "@/components/status/ErrorDisplay";
 import { useApi } from "@/hooks/useApi";
 import { getAnimeList } from "@/lib/anime-service";
+import { GENRES } from "@/lib/genres";
+import { SEASONS } from "@/lib/seasons";
 import { cn } from "@/lib/utils";
 
 // Values in each list are the ones Kitsu expects.
-const GENRES = [
-  { value: "action", label: "Action" },
-  { value: "adventure", label: "Adventure" },
-  { value: "comedy", label: "Comedy" },
-  { value: "drama", label: "Drama" },
-  { value: "fantasy", label: "Fantasy" },
-  { value: "horror", label: "Horror" },
-  { value: "mecha", label: "Mecha" },
-  { value: "music", label: "Music" },
-  { value: "mystery", label: "Mystery" },
-  { value: "romance", label: "Romance" },
-  { value: "science-fiction", label: "Science Fiction" },
-  { value: "slice-of-life", label: "Slice of Life" },
-  { value: "sports", label: "Sports" },
-  { value: "supernatural", label: "Supernatural" },
-  { value: "thriller", label: "Thriller" },
-];
-
 const TYPES = [
   { value: "TV", label: "TV" },
   { value: "movie", label: "Movie" },
@@ -62,7 +46,7 @@ const FILTERS = {
     label: "Season",
     anyLabel: "Season",
     param: "season",
-    options: [option("winter", "Winter"), option("spring", "Spring"), option("summer", "Summer"), option("fall", "Fall")],
+    options: SEASONS,
   },
   status: {
     label: "Status",
@@ -94,6 +78,10 @@ export default function AnimePaginatedList({
   defaultSort,
   // Search page: the query is the page's subject, so clearing filters keeps it.
   keepQuery = false,
+  // Kitsu filters that always apply, such as the genre on a genre page.
+  fixedFilter,
+  // Shown between the heading and the filters.
+  toolbar,
   suggestions = [],
   itemsPerPage = 24,
   // First unfiltered page, already fetched by the server.
@@ -112,7 +100,7 @@ export default function AnimePaginatedList({
 
   const { data, loading, error, refetch } = useApi(
     () => {
-      const filter = query ? { text: query } : {};
+      const filter = { ...fixedFilter, ...(query && { text: query }) };
       filters.forEach((key) => {
         if (values[key] && FILTERS[key].param) filter[FILTERS[key].param] = values[key];
       });
@@ -124,7 +112,7 @@ export default function AnimePaginatedList({
         itemsPerPage,
       });
     },
-    [activeEndpoint, query, JSON.stringify(values), currentPage, itemsPerPage],
+    [activeEndpoint, query, JSON.stringify(values), JSON.stringify(fixedFilter), currentPage, itemsPerPage],
     {
       initialData: { items: [], total: 0, totalPages: 1 },
       preloaded: isFiltered || currentPage > 1 ? undefined : firstPage,
@@ -214,6 +202,8 @@ export default function AnimePaginatedList({
           )}
         </div>
       </div>
+
+      {toolbar}
 
       <div className="mb-5 mt-4 flex flex-wrap gap-2">
         <div className={cn("relative w-full", !stacked && "lg:w-auto lg:flex-1")}>

@@ -22,7 +22,7 @@ export default function AnimeRow({ anime, large = false, children }) {
       <span
         className={cn(
           "relative shrink-0 overflow-hidden bg-white/10",
-          large ? "aspect-[4/3] w-full rounded-2xl" : "h-20 w-14 rounded-xl"
+          large ? "aspect-video w-full rounded-2xl md:aspect-[4/3]" : "h-20 w-14 rounded-xl"
         )}
       >
         {image && (

@@ -10,16 +10,20 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-// 5 per row, 10 in total. Phones show 3 per row and drop the 10th so no row has a gap.
-const GRID_CLASS =
-  "grid grid-cols-3 gap-3 sm:grid-cols-5 md:gap-4 max-sm:[&>:nth-child(10)]:hidden";
 const CARD_COUNT = 10;
 
-// For full-width pages: the same cards per row as the list pages, cut to one full
-// row (two on phones and small tablets, where a row holds few cards).
+// Below lg every section shows two full rows, so no row is left with a gap.
+const TWO_ROWS_CLASS =
+  "max-sm:[&>:nth-child(n+5)]:hidden sm:max-md:[&>:nth-child(n+7)]:hidden md:max-lg:[&>:nth-child(n+9)]:hidden";
+
+// Beside a side column: the shared grid, but 5 per row on desktop.
+const GRID_CLASS = cn(ANIME_GRID_CLASS, TWO_ROWS_CLASS, "xl:grid-cols-5 2xl:grid-cols-5");
+
+// For full-width pages: the same cards per row as the list pages, cut to one row on desktop.
 const SINGLE_ROW_CLASS = cn(
   ANIME_GRID_CLASS,
-  "max-sm:[&>:nth-child(n+7)]:hidden sm:max-md:[&>:nth-child(n+9)]:hidden lg:max-xl:[&>:nth-child(n+7)]:hidden xl:max-2xl:[&>:nth-child(n+8)]:hidden 2xl:[&>:nth-child(n+9)]:hidden"
+  TWO_ROWS_CLASS,
+  "lg:max-xl:[&>:nth-child(n+6)]:hidden xl:max-2xl:[&>:nth-child(n+8)]:hidden 2xl:[&>:nth-child(n+9)]:hidden"
 );
 
 export default function AnimeSection({

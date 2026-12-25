@@ -1,24 +1,30 @@
 "use client";
 
+import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import PlayCircleIcon from "@material-symbols/svg-400/rounded/play_circle.svg";
+import TrailerIcon from "@material-symbols/svg-400/rounded/smart_display.svg";
 import StarIcon from "@material-symbols/svg-400/rounded/star-fill.svg";
 import { Button } from "@/components/ui/button";
 import SectionHeading from "@/components/ui/SectionHeading";
 import ErrorDisplay from "@/components/status/ErrorDisplay";
-import RelatedAnime from "@/app/watch/_components/RelatedAnime";
+import AnimeSection from "@/components/features/anime/AnimeSection";
+import MyListButton from "@/components/features/anime/MyListButton";
+import NextEpisode from "@/components/features/anime/NextEpisode";
+import TrailerDialog from "@/components/features/anime/TrailerDialog";
 import Characters from "@/app/watch/_components/Characters";
 import Franchise from "@/app/watch/_components/Franchise";
 import Reviews from "@/app/watch/_components/Reviews";
 import StreamingLinks from "@/app/watch/_components/StreamingLinks";
 import DetailSkeleton from "./loading";
+import { useAnimeExtras } from "@/hooks/useAnimeExtras";
 import { useApi } from "@/hooks/useApi";
+import { useProgress } from "@/hooks/useSavedItems";
 import {
   getAnimeById,
   getCategories,
-  getAnimeCharacters,
   getStudios,
 } from "@/lib/anime-service";
 import { formatDate, getAnimeInfo } from "@/lib/format";
@@ -39,10 +45,9 @@ export default function DetailView({ initialAnime, initialCategories }) {
     preloaded: initialCategories,
     initialData: [],
   });
-  const { data: characters } = useApi(() => getAnimeCharacters(id), [id], {
-    enabled: !!id,
-    initialData: [],
-  });
+  const extras = useAnimeExtras(id);
+  const progress = useProgress()?.find((item) => item.anime.id === id);
+  const [trailerOpen, setTrailerOpen] = useState(false);
   const { data: studios } = useApi(() => getStudios(id), [id], {
     enabled: !!id,
     initialData: [],
@@ -103,22 +108,39 @@ export default function DetailView({ initialAnime, initialCategories }) {
                 {attr.episodeCount} {attr.episodeCount === 1 ? "Episode" : "Episodes"}
               </span>
             )}
+            <NextEpisode nextEpisode={extras.nextEpisode} />
           </div>
           <h1 className="text-balance break-words text-2xl font-black leading-tight tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl">
             {title}
           </h1>
         </div>
 
-        <div className="col-span-2 md:col-span-1 md:col-start-2 md:self-start">
+        <div className="col-span-2 flex items-center gap-3 md:flex-wrap md:col-span-1 md:col-start-2 md:self-start">
           <Button
             asChild
-            className="group h-12 w-full gap-2.5 rounded-full bg-violet-600 px-8 text-base font-bold text-white transition-colors hover:bg-violet-500 has-[>svg]:px-8 sm:w-fit md:h-14"
+            className="group h-12 min-w-0 flex-1 gap-2 rounded-full bg-violet-600 px-4 text-sm font-bold text-white transition-colors hover:bg-violet-500 has-[>svg]:px-4 sm:flex-none sm:gap-2.5 sm:px-8 sm:text-base sm:has-[>svg]:px-8 md:h-14"
           >
-            <Link href={`/watch/${anime.id}/1`}>
+            <Link href={`/watch/${anime.id}/${progress?.episode ?? 1}`}>
               <PlayCircleIcon className="size-5" />
-              Watch Now
+              {progress ? `Continue Episode ${progress.episode}` : "Watch Now"}
             </Link>
           </Button>
+          {/* Holds its place while the trailer is being looked up */}
+          {(extras.trailerId || (extras.loading && attr.youtubeVideoId)) && (
+            <Button
+              disabled={!extras.trailerId}
+              onClick={() => setTrailerOpen(true)}
+              aria-label="Watch Trailer"
+              className="size-12 cursor-pointer gap-2.5 rounded-full bg-white/10 text-base font-bold text-white backdrop-blur-xl hover:bg-white/20 sm:w-auto sm:px-7 sm:has-[>svg]:px-7 md:size-14 md:px-0 md:has-[>svg]:px-0 lg:w-auto lg:px-7 lg:has-[>svg]:px-7"
+            >
+              <TrailerIcon className="size-6" />
+              <span className="hidden sm:inline md:hidden lg:inline">Trailer</span>
+            </Button>
+          )}
+          <MyListButton anime={anime} />
+          {trailerOpen && (
+            <TrailerDialog trailerId={extras.trailerId} title={title} onClose={() => setTrailerOpen(false)} />
+          )}
         </div>
       </div>
 
@@ -154,9 +176,11 @@ export default function DetailView({ initialAnime, initialCategories }) {
         </aside>
 
         <div className="flex min-w-0 flex-col gap-12 xl:col-start-1">
-          <Characters characters={characters} />
+          <Characters characters={extras.characters} loading={extras.loading} />
           <Reviews animeId={id} />
-          {categories.length > 0 && <RelatedAnime animeId={id} categories={categories} />}
+          {(extras.loading || extras.related.length > 0) && (
+            <AnimeSection title="Related Anime" animeList={extras.related} loading={extras.loading} />
+          )}
         </div>
       </div>
     </div>
